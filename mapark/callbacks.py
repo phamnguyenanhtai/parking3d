@@ -13,9 +13,11 @@ from stable_baselines3.common.callbacks import BaseCallback
 
 
 class RewardStatsCallback(BaseCallback):
-    def __init__(self, log_every=10_000, verbose=1):
+    def __init__(self, log_every=10_000, log_path=None, verbose=1):
         super().__init__(verbose)
         self.log_every = max(1, int(log_every))
+        self.log_path = log_path
+        self._log_file = None
         self._next_log = self.log_every
 
         self._r_sum = 0.0
@@ -27,6 +29,21 @@ class RewardStatsCallback(BaseCallback):
         self._ep_collided = 0
         self._ep_count = 0
         self._episode_collision_flags = {}
+
+    def _on_training_start(self):
+        if self.log_path is not None:
+            from pathlib import Path
+
+            path = Path(self.log_path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self._log_file = path.open("a", encoding="utf-8")
+            if path.stat().st_size == 0:
+                self._log_file.write(
+                    "timesteps\treward_step_mean\treward_step_std\t"
+                    "ep_return_mean\tep_return_std\tsuccess_rate_pct\t"
+                    "episodes_with_collision_pct\tepisodes\n"
+                )
+                self._log_file.flush()
 
     def _on_step(self):
         rewards = np.asarray(self.locals.get("rewards", []), dtype=np.float64)
@@ -93,6 +110,14 @@ class RewardStatsCallback(BaseCallback):
             flush=True,
         )
 
+        if self._log_file is not None:
+            self._log_file.write(
+                f"{self.num_timesteps}\t{step_mean:.8g}\t{step_std:.8g}\t"
+                f"{ep_mean:.8g}\t{ep_std:.8g}\t{success:.8g}\t"
+                f"{collision:.8g}\t{self._ep_count}\n"
+            )
+            self._log_file.flush()
+
         if self.logger is not None:
             self.logger.record("custom/reward_step_mean", step_mean)
             self.logger.record("custom/reward_step_std", step_std)
@@ -110,6 +135,13 @@ class RewardStatsCallback(BaseCallback):
         self._ep_success = 0
         self._ep_collided = 0
         self._ep_count = 0
+
+    def _on_training_end(self):
+        if self._r_n or self._ep_returns:
+            self._report()
+        if self._log_file is not None:
+            self._log_file.close()
+            self._log_file = None
 
 
 class TargetReturnCallback(BaseCallback):

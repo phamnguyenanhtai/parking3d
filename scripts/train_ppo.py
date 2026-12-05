@@ -80,6 +80,17 @@ class LayoutLogger(BaseCallback):
             self.f.close()
 
 
+class StopAtTimestepsCallback(BaseCallback):
+    """Stop rollout collection at an exact absolute timestep count."""
+
+    def __init__(self, target_timesteps):
+        super().__init__()
+        self.target_timesteps = int(target_timesteps)
+
+    def _on_step(self):
+        return self.num_timesteps < self.target_timesteps
+
+
 def main():
     parser = argparse.ArgumentParser(description="Train PPO for ParkSim2D")
     parser.add_argument(
@@ -94,6 +105,12 @@ def main():
     )
     parser.add_argument("--map-name", default=None, help="Map name in JSON")
     parser.add_argument("--timesteps", type=int, default=None)
+    parser.add_argument(
+        "--stop-at-timesteps",
+        type=int,
+        default=0,
+        help="Optional exact absolute timestep limit (can stop within a PPO rollout)",
+    )
     parser.add_argument(
         "--collision-mode",
         choices=("recovery", "normal"),
@@ -110,6 +127,11 @@ def main():
     )
     parser.add_argument("--n-envs", type=int, default=None)
     parser.add_argument("--model-out", default=None)
+    parser.add_argument(
+        "--metrics-out",
+        default=None,
+        help="Optional TXT path for reward and episode statistics",
+    )
     parser.add_argument(
         "--resume-model",
         default=None,
@@ -184,6 +206,8 @@ def main():
                 "episodes already recorded"
             )
         model = PPO.load(str(resume_path), device="cpu")
+        # Checkpoints may carry a TensorBoard path from a different machine/user.
+        model.tensorboard_log = str(ROOT / "runs")
         initial_timesteps = int(model.num_timesteps)
         if model.n_envs != n_envs:
             raise ValueError(
@@ -274,9 +298,18 @@ def main():
             save_path=str(models_dir),
             name_prefix="ppo_park",
         ),
-        RewardStatsCallback(log_every=log_every),
+        RewardStatsCallback(
+            log_every=log_every,
+            log_path=resolve(args.metrics_out)
+            if args.metrics_out
+            else models_dir / "training_metrics_steps.txt",
+        ),
         LayoutLogger(models_dir / "layouts.jsonl", append=bool(args.resume_model)),
     ]
+    if args.stop_at_timesteps:
+        if args.stop_at_timesteps <= initial_timesteps:
+            parser.error("--stop-at-timesteps must exceed the resumed model timestep")
+        callback_list.append(StopAtTimestepsCallback(args.stop_at_timesteps))
     if not args.no_milestone_artifacts:
         callback_list.append(
             EpisodeMilestoneCallback(
