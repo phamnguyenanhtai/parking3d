@@ -1,0 +1,4 @@
+{"env": 0, "layout": 1, "decoy_slots": [2, 3, 4, 7, 8], "t_start": 1, "episodes": 97, "successes": 20, "t_end": 35124}
+{"env": 0, "layout": 2, "decoy_slots": [1, 4, 6, 8, 11], "t_start": 35124, "episodes": 39, "successes": 6, "t_end": 50000}
+{"env": 0, "layout": 1, "decoy_slots": [2, 3, 4, 7, 8], "t_start": 50001, "episodes": 54, "successes": 20, "t_end": 67174}
+{"env": 0, "layout": 2, "decoy_slots": [1, 4, 6, 8, 11], "t_start": 67174, "episodes": 67, "successes": 20, "t_end": 90131}

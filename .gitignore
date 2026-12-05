@@ -1,0 +1,11 @@
+.venv311/
+.venv/
+__pycache__/
+*.py[cod]
+mapark/__pycache__/
+render2d/__pycache__/
+Unimportant/
+recordings/
+venv/
+/runs/
+/scripts/loglog_new.txt

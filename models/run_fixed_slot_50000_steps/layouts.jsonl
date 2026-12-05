@@ -1,0 +1,2 @@
+{"env": 0, "layout": 1, "decoy_slots": [0, 3, 6, 7, 8], "t_start": 1, "episodes": 125, "successes": 1, "t_end": 50000}
+{"env": 0, "layout": 1, "decoy_slots": [0, 3, 6, 7, 8], "t_start": 50001, "episodes": 507, "successes": 11, "t_end": 251419}

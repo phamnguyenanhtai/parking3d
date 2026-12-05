@@ -1,6 +1,8 @@
 import argparse
 import math
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 import __main__
@@ -15,9 +17,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from mapark.recorder import EpisodeLog, load_episodes, write_meta
+from mapark.live_training import LivePPOTrainer
 from mapark.rl_env import ParkingEnv
 from mapark.sensors import sense_all
 from mapark.tile_map import build_runtime_config
+from mapark.training_artifacts import pad_gif_frames
 
 SPEED_STEPS = [1, 2, 4, 8, 16]
 FRAMES_PER_STEP = 2   # x1 = 1 bước env cho mỗi 2 frame render (nội suy ở giữa)
@@ -77,7 +81,40 @@ def main():
     parser.add_argument("--map-name", default=None,
                         help="Nên truyền đúng map lúc train, ví dụ VuongGoc")
     parser.add_argument("--model", default=None)
+    parser.add_argument(
+        "--train-live",
+        action="store_true",
+        help="Train a fresh PPO model while visualizing its changing policy",
+    )
+    parser.add_argument("--timesteps", type=int, default=50_000)
+    parser.add_argument("--model-out", default=None,
+                        help="Output path used by --train-live")
+    parser.add_argument("--ckpt-every", type=int, default=10_000)
+    parser.add_argument(
+        "--collision-mode",
+        choices=("recovery", "normal"),
+        default=None,
+        help="recovery rolls back after collision; normal keeps the contact pose",
+    )
+    parser.add_argument("--gif-out", default=None,
+                        help="Render one 3D episode and save it as an animated GIF")
+    parser.add_argument("--gif-every", type=int, default=4,
+                        help="Capture one 3D GIF frame every N environment steps")
+    parser.add_argument(
+        "--gif-pad-frames",
+        type=int,
+        default=0,
+        help="Pad the GIF to exactly N frames by holding the final scene",
+    )
     parser.add_argument("--shadows", action="store_true", help="Bật đổ bóng (nặng hơn)")
+    parser.add_argument(
+        "--stochastic",
+        action="store_true",
+        help="Sample actions from the policy instead of choosing the most likely action",
+    )
+    parser.add_argument("--window-title", default="ParkSim3D — PPO Visualization")
+    parser.add_argument("--window-size", default=None, metavar="WIDTHxHEIGHT")
+    parser.add_argument("--window-position", default=None, metavar="X,Y")
     parser.add_argument("--env", type=int, default=None,
                         help="Chọn sẵn env 1..N (bỏ qua menu chọn env)")
     parser.add_argument("--ckpt", default=None,
@@ -98,6 +135,38 @@ def main():
     parser.add_argument("--seed", type=int, default=0,
                         help="Seed gốc; env k dùng seed gốc + k nên chạy lại sẽ ra cùng chuỗi episode")
     args = parser.parse_args()
+    if args.gif_pad_frames < 0:
+        parser.error("--gif-pad-frames must not be negative")
+
+    def parse_window_pair(value, separator, option):
+        if value is None:
+            return None
+        try:
+            pair = tuple(int(part) for part in value.split(separator))
+        except ValueError:
+            parser.error(f"{option} must contain two integers separated by '{separator}'")
+        if len(pair) != 2:
+            parser.error(f"{option} must contain two integers separated by '{separator}'")
+        return pair
+
+    window_size = parse_window_pair(args.window_size, "x", "--window-size")
+    window_position = parse_window_pair(args.window_position, ",", "--window-position")
+    if window_size is not None and min(window_size) <= 0:
+        parser.error("--window-size values must be positive")
+
+    if args.train_live and (args.model or args.ckpt or args.replay or args.gif_out):
+        parser.error("--train-live cannot be combined with --model, --ckpt, --replay, or --gif-out")
+    if args.train_live:
+        args.env = args.env or 1
+        args.no_record = True
+
+    if args.gif_out:
+        args.no_record = True
+        args.env = args.env or 1
+        gif_path = Path(args.gif_out)
+        if not gif_path.is_absolute():
+            gif_path = ROOT / gif_path
+        args.gif_out = str(gif_path)
 
     # Resolve đường dẫn mặc định theo ROOT (không phụ thuộc cwd)
     for a in ("map_config", "map"):
@@ -106,36 +175,65 @@ def main():
             setattr(args, a, str(ROOT / p))
 
     cfg = build_runtime_config(args.map_config, args.map, args.map_name)
+    if args.collision_mode is not None:
+        cfg["training"]["collision_mode"] = args.collision_mode
     tr = cfg["training"]
-    model_path = Path(args.model or tr.get("model_out", "models/ppo_park_tiles"))
+    default_model_out = "models/run_collision_recovery_live/ppo_park_tiles"
+    model_path = Path(
+        args.model_out if args.train_live and args.model_out
+        else default_model_out if args.train_live
+        else args.model or tr.get("model_out", "models/ppo_park_tiles")
+    )
     if not model_path.is_absolute():
         model_path = ROOT / model_path
 
     env = ParkingEnv(cfg)
-    model = PPO.load(str(model_path), device="cpu")
-    n_envs = max(1, min(9, int(getattr(model, "n_envs", 4) or 4)))
+    live_trainer = None
+    if args.train_live:
+        live_trainer = LivePPOTrainer(
+            cfg,
+            model_path,
+            total_timesteps=args.timesteps,
+            seed=args.seed,
+            log_every=int(tr.get("log_every_steps", 10_000)),
+            checkpoint_every=args.ckpt_every,
+        )
+        model = live_trainer.viewer
+        n_envs = 1
+    else:
+        model = PPO.load(str(model_path), device="cpu")
+        n_envs = max(1, min(9, int(getattr(model, "n_envs", 4) or 4)))
 
     # --- Danh sách checkpoint trong cùng thư mục với model ---
     def step_of(p):
         m = pyre.search(r"_(\d+)_steps\.zip$", p.name)
         return int(m.group(1)) if m else 0
 
-    ckpts = [
-        (f"{step_of(p):,} steps", p)
-        for p in sorted(model_path.parent.glob("*_steps.zip"), key=step_of)
-    ]
-    final_zip = model_path if model_path.suffix == ".zip" else Path(str(model_path) + ".zip")
-    ckpts.append((f"FINAL ({int(model.num_timesteps):,} steps)", final_zip))
-    ckpt_idx0 = len(ckpts) - 1
-    if args.ckpt:
-        cp = Path(args.ckpt)
-        cp = cp if cp.is_absolute() else ROOT / cp
-        found = [i for i, (_, q) in enumerate(ckpts) if q.resolve() == cp.resolve()]
-        if found:
-            ckpt_idx0 = found[0]
+    if args.train_live:
+        ckpts = [(f"LIVE (0/{args.timesteps:,} steps)", model_path)]
+        ckpt_idx0 = 0
+    else:
+        ckpts = [
+            (f"{step_of(p):,} steps", p)
+            for p in sorted(model_path.parent.glob("*_steps.zip"), key=step_of)
+        ]
+        final_zip = model_path if model_path.suffix == ".zip" else Path(str(model_path) + ".zip")
+        matching_model = [i for i, (_, checkpoint) in enumerate(ckpts)
+                          if checkpoint.resolve() == final_zip.resolve()]
+        if matching_model:
+            ckpt_idx0 = matching_model[0]
         else:
-            ckpts.append((cp.stem, cp))
+            ckpts.append((f"FINAL ({int(model.num_timesteps):,} steps)", final_zip))
             ckpt_idx0 = len(ckpts) - 1
+        if args.ckpt:
+            cp = Path(args.ckpt)
+            cp = cp if cp.is_absolute() else ROOT / cp
+            found = [i for i, (_, q) in enumerate(ckpts) if q.resolve() == cp.resolve()]
+            if found:
+                ckpt_idx0 = found[0]
+            else:
+                ckpts.append((cp.stem, cp))
+                ckpt_idx0 = len(ckpts) - 1
     orig_success_target = max(1, int(tr.get("decoy_success_target", 20)))
 
     def rp(x):
@@ -151,7 +249,7 @@ def main():
         if not replay_eps:
             sys.exit(f"[lỗi] Không có episode nào để phát lại trong {args.replay} "
                      f"(filter={args.replay_filter})")
-        print(f"[replay] {len(replay_eps)} episode từ {args.replay}")
+        print(f"[replay] loaded {len(replay_eps)} episodes from {args.replay}")
 
     # --- Ghi lại lần xem trực tiếp để sau này phát lại đúng 100% ---
     recorder = None
@@ -189,7 +287,11 @@ def main():
     if exp_n is not None and got_n is not None and exp_n != got_n:
         sys.exit(f"[lỗi] Số action của env ({got_n}) khác model ({exp_n}).")
 
-    app = Ursina(title="ParkSim3D — PPO Visualization", borderless=False)
+    app = Ursina(title=args.window_title, borderless=False)
+    if window_size is not None:
+        window.size = window_size
+    if window_position is not None:
+        window.position = window_position
     window.color = rgb255(180, 210, 240)
 
     DirectionalLight(y=100, z=50, shadows=args.shadows)
@@ -264,6 +366,20 @@ def main():
         )
         slot_entities.append(s_ent)
 
+    start_markers = []
+    for start_position in env.start_positions:
+        marker = Text(
+            text=str(start_position["id"]),
+            parent=scene,
+            position=to_3d_pos(start_position["x"], start_position["y"], 2.0),
+            origin=(0, 0),
+            scale=max(2.0, ts * 0.06),
+            color=rgb255(30, 30, 30),
+            background=True,
+        )
+        marker.billboard = True
+        start_markers.append((int(start_position["id"]), marker))
+
     # --- Car (đáy xe chạm mặt đất) ---
     car_col = hex_to_ursina(getattr(env.world, "car_color", None), rgb255(60, 130, 220))
     car_root = Entity()
@@ -306,14 +422,14 @@ def main():
         cam.position = Vec3(env.world.width / 2, 0, -env.world.height / 2)
         cam.rotation_x = 55
         cam.rotation_y = 0
-        cam.target_z = OVERVIEW_TARGET_Z
+        cam.target_z = -env.world.width * 2.8 if args.gif_out else OVERVIEW_TARGET_Z
 
     set_overview_cam()
 
     hud_text = Text(
         text="Loading...",
         position=(-0.85, 0.46),
-        scale=1.1,
+        scale=1.4 if args.gif_out else 1.1,
         color=color.black,
         background=True,
     )
@@ -327,13 +443,71 @@ def main():
         "paused": False,
         "episodes": 0,
         "successes": 0,
+        "collisions": 0,
+        "parked": False,
         "follow_cam": False,
-        "deterministic": True,
+        "deterministic": not args.train_live and not args.stochastic,
         "acc": 0.0,
         "hold": 0,          # >0: đang giữ khung hình cuối episode
         "prev_pose": None,
         "cur_pose": None,
+        "training_step": 0,
+        "training_status": "starting" if args.train_live else "",
+        "training_ent_coef": float(tr.get("ent_coef", 0.01)),
     }
+    gif_state = {
+        "frames": [],
+        "initial_pending": bool(args.gif_out),
+        "initial_wait": True,
+        "last_step": -1,
+        "terminal": False,
+        "finalize": False,
+        "temp_path": None,
+    }
+
+    def capture_gif_frame():
+        from PIL import Image
+        from panda3d.core import Filename, PNMImage
+
+        screenshot = PNMImage()
+        if not app.win.getScreenshot(screenshot):
+            raise RuntimeError("Panda3D could not capture the 3D framebuffer")
+        if not screenshot.write(Filename.fromOsSpecific(str(gif_state["temp_path"]))):
+            raise RuntimeError("Panda3D could not write a temporary GIF frame")
+        with Image.open(gif_state["temp_path"]) as image:
+            frame = image.convert("RGB")
+        max_edge = 640
+        scale = min(1.0, max_edge / max(frame.size))
+        if scale < 1.0:
+            frame = frame.resize(
+                (max(1, round(frame.width * scale)), max(1, round(frame.height * scale))),
+                Image.Resampling.LANCZOS,
+            )
+        gif_state["frames"].append(frame)
+
+    def save_gif():
+        from PIL import Image
+
+        frames = pad_gif_frames(gif_state["frames"], args.gif_pad_frames)
+        if not frames:
+            raise RuntimeError("No 3D frames were captured for the GIF")
+        output = Path(args.gif_out)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        palette = frames[0].quantize(colors=256, method=Image.Quantize.FASTOCTREE)
+        indexed_frames = [
+            frame.quantize(palette=palette, dither=Image.Dither.NONE)
+            for frame in frames
+        ]
+        indexed_frames[0].save(
+            output,
+            save_all=True,
+            append_images=indexed_frames[1:],
+            duration=80,
+            loop=0,
+            optimize=True,
+            disposal=2,
+        )
+        print(f"[gif] saved 3D render: {output} ({len(indexed_frames)} frames)", flush=True)
 
     def snap_pose():
         """Đặt pose trước/sau trùng nhau, dùng sau reset để không nội suy xuyên map."""
@@ -364,6 +538,8 @@ def main():
         except TypeError:  # env.reset không nhận seed
             state["obs"], state["info"] = env.reset()
         state["total_reward"] = 0.0
+        state["collisions"] = 0
+        state["parked"] = False
         state["status"] = status
         state["hold"] = 0
         sync_decoys()
@@ -420,6 +596,8 @@ def main():
 
     def load_ckpt(i):
         nonlocal model
+        if live_trainer is not None:
+            return
         i %= len(ckpts)
         label, path = ckpts[i]
         try:
@@ -459,8 +637,18 @@ def main():
         env.target_index = int(ep.get("target_slot", 0))
         env.world.target_index = env.target_index
         env.car.commit(tuple(ep["poses"][0]))
+        state["replay_start_position_id"] = None
+        if env.start_positions:
+            x, y = ep["poses"][0][:2]
+            closest_start = min(
+                env.start_positions,
+                key=lambda start: math.hypot(start["x"] - x, start["y"] - y),
+            )
+            if math.hypot(closest_start["x"] - x, closest_start["y"] - y) <= ts * 0.5:
+                state["replay_start_position_id"] = int(closest_start["id"])
         state["info"] = {"target_slot": env.target_index}
         state["total_reward"] = 0.0
+        state["parked"] = False
         state["status"] = "Replay"
         state["hold"] = 0
         sync_decoys()
@@ -489,11 +677,14 @@ def main():
             state["cur_pose"] = tuple(poses[rep["k"]][:3])
         env.car.commit(tuple(poses[rep["k"]]))
         if rep["k"] >= n:
+            state["parked"] = ep["result"] == "success"
             state["status"] = {"success": "PARKED!", "collision": "COLLIDED!"}.get(
                 ep["result"], str(ep["result"]).capitalize())
             state["prev_pose"] = state["cur_pose"]
             state["acc"] = 0.0
             state["hold"] = HOLD_FRAMES
+            if args.gif_out:
+                gif_state["terminal"] = True
 
     # --- Menu chọn env ---
     menu = Entity(parent=camera.ui)
@@ -557,9 +748,9 @@ def main():
             state["follow_cam"] = not state["follow_cam"]
             if not state["follow_cam"]:
                 set_overview_cam()
-        elif key == "[" and not state["menu"]:
+        elif key == "[" and not state["menu"] and live_trainer is None:
             load_ckpt(state["ckpt"] - 1)
-        elif key == "]" and not state["menu"]:
+        elif key == "]" and not state["menu"] and live_trainer is None:
             load_ckpt(state["ckpt"] + 1)
         elif key == "n" and not state["menu"]:
             jump_layout(env.layout_index + 1)
@@ -578,7 +769,8 @@ def main():
 
     def finish_episode(info):
         state["episodes"] += 1
-        if info.get("is_success", info.get("success", False)):
+        state["parked"] = bool(info.get("is_success", info.get("success", False)))
+        if state["parked"]:
             state["successes"] += 1
             state["status"] = "PARKED!"
         elif info.get("is_collision", info.get("collision", False)):
@@ -589,10 +781,37 @@ def main():
         state["prev_pose"] = state["cur_pose"]
         state["acc"] = 0.0
         state["hold"] = HOLD_FRAMES
+        if args.gif_out:
+            gif_state["terminal"] = True
 
     def update():
+        if gif_state["finalize"]:
+            capture_gif_frame()
+            save_gif()
+            application.quit()
+            return
+
+        if live_trainer is not None:
+            update_info = live_trainer.poll()
+            if update_info is not None:
+                state["training_step"] = update_info["step"]
+                state["training_status"] = update_info["status"]
+                state["training_ent_coef"] = update_info["ent_coef"]
+                state["model_label"] = (
+                    f"LIVE ({state['training_step']:,}/{args.timesteps:,} steps)"
+                )
+                if update_info["error"]:
+                    state["status"] = update_info["error"]
+
         if state["menu"]:
             return
+        if gif_state["initial_pending"]:
+            if gif_state["initial_wait"]:
+                gif_state["initial_wait"] = False
+            else:
+                capture_gif_frame()
+                gif_state["initial_pending"] = False
+
         if state["rep"] is not None:
             replay_tick()
         else:
@@ -617,6 +836,7 @@ def main():
                 state["obs"] = obs
                 state["info"] = info
                 state["total_reward"] += reward
+                state["collisions"] += int(bool(info.get("is_collision")))
                 state["prev_pose"] = state["cur_pose"]
                 state["cur_pose"] = (env.car.x, env.car.y, env.car.theta)
 
@@ -637,7 +857,21 @@ def main():
 
         target_idx = state["info"].get("target_slot", getattr(env.world, "target_index", 0))
         for i, s_ent in enumerate(slot_entities):
-            s_ent.color = color.orange if i == target_idx else rgb255(90, 180, 220, 0.5)
+            if i == target_idx:
+                s_ent.color = color.lime if state["parked"] else color.orange
+            else:
+                s_ent.color = rgb255(90, 180, 220, 0.5)
+        active_start_id = (
+            state.get("replay_start_position_id")
+            if state["rep"] is not None
+            else env.start_position_id
+        )
+        for start_id, marker in start_markers:
+            marker.color = (
+                color.orange
+                if start_id == active_start_id
+                else rgb255(30, 30, 30)
+            )
 
         # --- Tia sensor ---
         env.world.sensors = sense_all(env.world, env.car, max_range=env.sensor_range)
@@ -669,12 +903,46 @@ def main():
 
         mode_str = "Det" if state["deterministic"] else "Stoch"
         hold_str = " (holding)" if state["hold"] > 0 else ""
-        if state["rep"] is not None:
+        if args.train_live:
+            hud_text.text = (
+                f"Training: {state['training_step']:,}/{args.timesteps:,} steps"
+                f" | entropy: {state['training_ent_coef']:.4f}"
+                f" | {state['training_status']}\n"
+                f"Episode: {state['episodes']} | Parked: {state['successes']}"
+                f" | Collisions: {state['collisions']}"
+                f" | Start cell: {env.start_position_id}/9\n"
+                f"Reward: {state['total_reward']:.2f} | Status: {state['status']}{hold_str}"
+                f" | Mode: {mode_str}\n"
+                f"Speed: x{SPEED_STEPS[state['speed_idx']]}"
+                " | [SPACE] Pause [Arrows] Speed [M] Det/Stoch [C] Follow Cam"
+            )
+        elif args.gif_out:
+            if state["rep"] is not None:
+                replay = state["rep"]
+                episode = replay["eps"][replay["i"]]
+                episode_number = replay["i"] + 1
+                frame_count = len(episode["poses"]) - 1
+                hud_text.text = (
+                    f"Training episode: {episode_number}/{len(replay['eps'])}\n"
+                    f"Replay frame: {replay['k']}/{frame_count}\n"
+                    f"Outcome: {episode.get('result', 'unknown')} | "
+                    f"Return: {state['total_reward']:.2f}\n"
+                    f"Start cell: {state.get('replay_start_position_id') or '-'} | "
+                    f"Target slot: {episode.get('target_slot', '-')}"
+                )
+            else:
+                hud_text.text = (
+                    f"Episode progress: {env.step_count}/{env.max_steps}\n"
+                    f"Reward: {state['total_reward']:.2f} | "
+                    f"Collisions: {state['collisions']}\n"
+                    f"Model: {state['model_label']} | Env: {state['env_id'] + 1}/{n_envs}"
+                )
+        elif state["rep"] is not None:
             rep = state["rep"]
             ep = rep["eps"][rep["i"]]
             hud_text.text = (
-                f"REPLAY {rep['i'] + 1}/{len(rep['eps'])} | {ep['result']} | return {ep['ret']:.1f} | "
-                f"train step {ep.get('t_end', 0):,} | src {ep.get('uid')}\n"
+                f"TRAINING EPISODE {rep['i'] + 1} | "
+                f"{ep['result']} | return {ep['ret']:.1f} | src {ep.get('uid')}\n"
                 f"Reward so far: {state['total_reward']:.2f} | Status: {state['status']}{hold_str} | "
                 f"frame {rep['k']}/{len(ep['poses']) - 1}\n"
                 f"Layout: {ep.get('layout')} | Target slot: {ep.get('target_slot')} | "
@@ -689,14 +957,45 @@ def main():
                 f"Reward: {state['total_reward']:.2f} | Status: {state['status']}{hold_str} | Mode: {mode_str}\n"
                 f"Model: {state['model_label']} ({state['ckpt'] + 1}/{len(ckpts)}) | Env: {state['env_id'] + 1}/{n_envs}\n"
                 f"Layout: {env.layout_index} ({env.layout_successes}/{lay_tgt}) | Target slot: {target_idx} | Decoys: {decoy_ids}\n"
+                f"Start cell: {env.start_position_id}/9 | "
+                f"Switch every {env.start_position_resample_episodes} episodes\n"
                 f"Speed: x{SPEED_STEPS[state['speed_idx']]} | Episodes: {state['episodes']} | Parked: {state['successes']}\n"
                 f"[SPACE] Pause  [Arrows] Speed  [R] Reset  [M] Det/Stoch  [1-{n_envs}] Env  [TAB] Menu  "
                 f"[ / ] Checkpoint  [N/B] Layout +/-  [L] Lock layout  [C] Follow Cam"
             )
 
+        if args.gif_out:
+            step = (
+                int(state["rep"]["k"])
+                if state["rep"] is not None
+                else int(getattr(env, "step_count", 0))
+            )
+            capture_every = max(1, int(args.gif_every))
+            if (
+                step > 0
+                and step != gif_state["last_step"]
+                and (step % capture_every == 0 or gif_state["terminal"])
+            ):
+                capture_gif_frame()
+                gif_state["last_step"] = step
+            if gif_state["terminal"]:
+                gif_state["finalize"] = True
+
     __main__.update = update
     __main__.input = input
-    app.run()
+    if live_trainer is not None:
+        live_trainer.start()
+    if args.gif_out:
+        fd, temp_path = tempfile.mkstemp(suffix=".png")
+        os.close(fd)
+        gif_state["temp_path"] = Path(temp_path)
+    try:
+        app.run()
+    finally:
+        if live_trainer is not None:
+            live_trainer.close()
+        if gif_state["temp_path"] is not None:
+            gif_state["temp_path"].unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

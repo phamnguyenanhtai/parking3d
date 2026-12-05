@@ -1,0 +1,5 @@
+{
+  "enabled": true,
+  "target_tile": [4, 8],
+  "decoy_tiles": [[4, 7], [4, 9], [15, 6]]
+}

@@ -1,0 +1,144 @@
+{
+  "argv": [
+    "scripts\\train_ppo.py",
+    "--map-config",
+    "configs\\maps.json",
+    "--map",
+    "configs\\maps.json",
+    "--map-name",
+    "VuongGoc",
+    "--timesteps",
+    "3546400",
+    "--n-envs",
+    "1",
+    "--episodes",
+    "9002",
+    "--collision-mode",
+    "recovery",
+    "--resume-model",
+    "models\\run_current_map_50000_recorded\\ppo_park_tiles.zip",
+    "--model-out",
+    "models\\run_current_map_50000_recorded\\ppo_park_tiles",
+    "--seed",
+    "17",
+    "--ckpt-every",
+    "500000"
+  ],
+  "args": {
+    "map_config": "configs\\maps.json",
+    "map": "configs\\maps.json",
+    "map_name": "VuongGoc",
+    "timesteps": 3546400,
+    "collision_mode": "recovery",
+    "episodes": 9002,
+    "n_envs": 1,
+    "model_out": "models\\run_current_map_50000_recorded\\ppo_park_tiles",
+    "resume_model": "models\\run_current_map_50000_recorded\\ppo_park_tiles.zip",
+    "seed": 17,
+    "record_every": 1,
+    "no_record": false,
+    "no_milestone_artifacts": false,
+    "ckpt_every": 500000
+  },
+  "n_envs": 1,
+  "total_timesteps": 3546400,
+  "initial_timesteps": 50000,
+  "initial_episodes": 136,
+  "map_name": "VuongGoc",
+  "training": {
+    "n_envs": 4,
+    "total_timesteps": 500000,
+    "max_steps": 400,
+    "dt": 0.15,
+    "decoy_count": 5,
+    "decoy_seed": 7,
+    "decoy_success_target": 20,
+    "random_target_slot": true,
+    "target_successes_before_switch": 30,
+    "start_position_tiles": [
+      [
+        8,
+        0
+      ],
+      [
+        8,
+        1
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        3
+      ],
+      [
+        8,
+        4
+      ],
+      [
+        8,
+        5
+      ],
+      [
+        8,
+        6
+      ],
+      [
+        8,
+        7
+      ],
+      [
+        8,
+        8
+      ]
+    ],
+    "start_position_resample_episodes": 50,
+    "success_dist": 8.0,
+    "success_theta_deg": 20.0,
+    "sensor_range": 150.0,
+    "obs_dist_scale": 890.0,
+    "collision_reward": -10.0,
+    "collision_rewards": {
+      "tile:G": -10.0,
+      "tile:H": -10.0,
+      "object:B": -6.0,
+      "object:L": -6.0,
+      "decoy": -10.0
+    },
+    "start_jitter": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "max_speed_fwd": 60.0,
+    "max_speed_rev": 30.0,
+    "accel": 120.0,
+    "decel": 100.0,
+    "log_every_steps": 10000,
+    "model_out": "models/ppo_park_tiles",
+    "collision_mode": "recovery"
+  },
+  "ppo": {
+    "learning_rate": 0.0003,
+    "n_steps": 2048,
+    "batch_size": 256,
+    "n_epochs": 10,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip_range": 0.2,
+    "ent_coef": 0.01,
+    "net_arch": [
+      64,
+      64
+    ]
+  },
+  "versions": {
+    "python": "3.10.11",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "stable_baselines3": "2.9.2",
+    "torch": "2.14.1+cpu",
+    "gymnasium": "1.4.0",
+    "numpy": "2.2.6"
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "argv": [
+    "scripts\\train_ppo.py",
+    "--map-config",
+    "configs\\maps.json",
+    "--map",
+    "configs\\maps.json",
+    "--map-name",
+    "VuongGoc",
+    "--timesteps",
+    "50000",
+    "--n-envs",
+    "1",
+    "--episodes",
+    "0",
+    "--collision-mode",
+    "recovery",
+    "--no-milestone-artifacts",
+    "--no-record",
+    "--seed",
+    "17",
+    "--model-out",
+    "models\\run_collision_recovery_50000_from_scratch\\ppo_park_tiles"
+  ],
+  "args": {
+    "map_config": "configs\\maps.json",
+    "map": "configs\\maps.json",
+    "map_name": "VuongGoc",
+    "timesteps": 50000,
+    "collision_mode": "recovery",
+    "episodes": 0,
+    "n_envs": 1,
+    "model_out": "models\\run_collision_recovery_50000_from_scratch\\ppo_park_tiles",
+    "seed": 17,
+    "record_every": 1,
+    "no_record": true,
+    "no_milestone_artifacts": true,
+    "ckpt_every": 10000
+  },
+  "n_envs": 1,
+  "total_timesteps": 50000,
+  "map_name": "VuongGoc",
+  "training": {
+    "n_envs": 4,
+    "total_timesteps": 500000,
+    "max_steps": 400,
+    "dt": 0.15,
+    "decoy_count": 5,
+    "decoy_seed": 7,
+    "decoy_success_target": 20,
+    "random_target_slot": true,
+    "success_dist": 8.0,
+    "success_theta_deg": 20.0,
+    "sensor_range": 150.0,
+    "obs_dist_scale": 890.0,
+    "collision_reward": -10.0,
+    "collision_rewards": {
+      "tile:G": -10.0,
+      "tile:H": -10.0,
+      "object:B": -6.0,
+      "object:L": -6.0,
+      "decoy": -10.0
+    },
+    "start_jitter": [
+      3.0,
+      3.0,
+      0.2
+    ],
+    "max_speed_fwd": 60.0,
+    "max_speed_rev": 30.0,
+    "accel": 120.0,
+    "decel": 100.0,
+    "log_every_steps": 10000,
+    "model_out": "models/ppo_park_tiles",
+    "collision_mode": "recovery"
+  },
+  "ppo": {
+    "learning_rate": 0.0003,
+    "n_steps": 2048,
+    "batch_size": 256,
+    "n_epochs": 10,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip_range": 0.2,
+    "ent_coef": 0.01,
+    "net_arch": [
+      64,
+      64
+    ]
+  },
+  "versions": {
+    "python": "3.10.11",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "stable_baselines3": "2.9.2",
+    "torch": "2.14.1+cpu",
+    "gymnasium": "1.4.0",
+    "numpy": "2.2.6"
+  }
+}
