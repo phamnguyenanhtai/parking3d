@@ -115,6 +115,39 @@ class MilestoneGifExportTests(unittest.TestCase):
         self.assertIn("skipping episode 300 milestone", output.getvalue())
         self.assertIn("skipping episode 630 milestone", output.getvalue())
 
+    @patch("mapark.training_artifacts.subprocess.run")
+    def test_exports_only_exactly_requested_episodes(self, run):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output_dir = Path(temp_dir)
+            recording_path = output_dir / "episodes.jsonl"
+            recording_path.write_text(
+                "".join(
+                    '{"type":"episode","episode":%d,"poses":[[0,0,0],[1,1,1]]}\n'
+                    % episode
+                    for episode in range(1, 1_003)
+                ),
+                encoding="utf-8",
+            )
+            paths = export_3d_milestone_gifs(
+                output_dir,
+                (632, 1_000),
+                "configs/maps.json",
+                "configs/maps.json",
+                episodes_file=recording_path,
+                model_path=output_dir / "model.zip",
+                runs_per_episode=1,
+            )
+
+        self.assertEqual([path.name for path in paths], ["ep_632.gif", "ep_1000.gif"])
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(
+            [
+                int(call.args[0][call.args[0].index("--episode") + 1])
+                for call in run.call_args_list
+            ],
+            [632, 1_000],
+        )
+
     def test_stops_only_after_the_requested_success_streak(self):
         callback = StopAfterSuccessStreakCallback(3, initial_episodes=125)
         callback.locals = {"dones": [True], "infos": [{"is_success": True}]}

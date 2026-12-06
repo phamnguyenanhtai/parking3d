@@ -1,0 +1,71 @@
+THÔNG SỐ FRAME TRONG PARKING SIMULATION
+========================================
+
+Tài liệu này tổng hợp các thông số frame/FPS đang được đặt trong project.
+Frame là khung hình được vẽ hoặc lưu vào GIF; frame không đồng nghĩa với
+một timestep của môi trường.
+
+1. THỜI GIAN MÔ PHỎNG
+---------------------
+- dt = 0.15 giây mỗi environment step (mặc định).
+- max_steps = 400 step mỗi episode (mặc định).
+- Thời gian mô phỏng tối đa = 400 * 0.15 = 60 giây.
+- File: mapark/rl_env.py, mapark/tile_map.py
+- Lưu ý: config training có thể ghi đè dt hoặc max_steps.
+
+2. PHÁT PPO 2D TRỰC TIẾP
+------------------------
+- FPS = 30: giới hạn mục tiêu tối đa 30 khung hình/giây khi đang vẽ.
+- SPEED_STEPS = [1, 2, 4, 8, 16, 32]: số environment step chạy mỗi frame.
+- Ví dụ x1: mỗi frame chạy 1 step; x4: mỗi frame chạy 4 step.
+- Từ mức x8 trở lên, vòng lặp không giới hạn bằng FPS 30.
+- Từ mức x16 trở lên, bỏ qua vẽ world để tăng tốc.
+- File: scripts/play_ppo.py
+
+3. VIEWER 3D
+------------
+- SPEED_STEPS = [1, 2, 4, 8, 16]: các mức tốc độ trong viewer.
+- FRAMES_PER_STEP = 2: tại mức x1, một environment step tương ứng 2 frame
+  render; viewer nội suy chuyển động giữa các step.
+- Ví dụ: x2 tương ứng trung bình 1 environment step/frame;
+  x4 tương ứng 2 step/frame.
+- HOLD_FRAMES = 60: giữ cảnh cuối trong 60 frame khi episode kết thúc.
+- FPS của viewer 3D không được đặt bằng một hằng số FPS trong các thông số trên;
+  tốc độ frame thực tế phụ thuộc vòng lặp render và máy chạy.
+- File: scripts/run_3d.py
+
+4. GIF PHÁT LẠI EPISODE 3D
+--------------------------
+- --gif-every mặc định = 4: chụp 1 frame GIF sau mỗi 4 environment step.
+- Script export milestone hiện truyền --gif-every 2, tức chụp dày hơn:
+  1 frame sau mỗi 2 environment step.
+- --gif-pad-frames mặc định = 0 (không thêm frame).
+- Script export milestone đặt 400 frame. Nếu episode kết thúc sớm, frame cuối
+  được lặp lại đến đủ 400 frame.
+- duration = 80 ms/frame = 0.08 giây/frame, xấp xỉ 12.5 FPS khi xem GIF.
+- GIF 400 frame có thời lượng phát xấp xỉ 400 * 0.08 = 32 giây.
+- Kích thước ảnh: cạnh dài nhất tối đa 640 pixel.
+- File: scripts/run_3d.py, mapark/training_artifacts.py
+
+5. GIF SO SÁNH REWARD
+---------------------
+- capture_every = 2: chụp frame sau mỗi 2 environment step.
+- duration = 70 ms/frame, xấp xỉ 14.3 FPS khi xem GIF.
+- GIF này không bắt buộc có đúng 400 frame; số frame phụ thuộc episode.
+- Kích thước ảnh: cạnh dài nhất tối đa 560 pixel.
+- File: mapark/training_artifacts.py
+
+6. ỨNG DỤNG RENDER 2D
+---------------------
+- clock.tick(60): giới hạn vòng lặp render tối đa 60 frame/giây.
+- File: render2d/app.py
+
+PHÂN BIỆT CÁC KHÁI NIỆM
+-----------------------
+- Environment step: một hành động của agent, ví dụ tiến, lùi, rẽ hoặc dừng.
+- Simulation time: thời gian mô phỏng tăng dt giây sau mỗi step.
+- Render frame: một khung hình viewer vẽ lên màn hình.
+- GIF frame: một khung hình được lưu vào tệp GIF.
+- FPS: số frame render/phát mỗi giây; không phải số environment step mỗi giây.
+- Các mức FPS và duration trên là giá trị đặt trong code; thời gian thực tế có
+  thể khác tùy hiệu năng máy và trình phát GIF.

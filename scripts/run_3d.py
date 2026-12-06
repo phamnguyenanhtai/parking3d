@@ -107,11 +107,20 @@ def main():
         help="Pad the GIF to exactly N frames by holding the final scene",
     )
     parser.add_argument("--shadows", action="store_true", help="Bật đổ bóng (nặng hơn)")
-    parser.add_argument(
+    action_mode = parser.add_mutually_exclusive_group()
+    action_mode.add_argument(
         "--stochastic",
-        action="store_true",
-        help="Sample actions from the policy instead of choosing the most likely action",
+        dest="deterministic",
+        action="store_false",
+        help="Sample actions from the policy distribution (default)",
     )
+    action_mode.add_argument(
+        "--deterministic",
+        dest="deterministic",
+        action="store_true",
+        help="Always choose the most likely action",
+    )
+    parser.set_defaults(deterministic=False)
     parser.add_argument("--window-title", default="ParkSim3D — PPO Visualization")
     parser.add_argument("--window-size", default=None, metavar="WIDTHxHEIGHT")
     parser.add_argument("--window-position", default=None, metavar="X,Y")
@@ -446,7 +455,7 @@ def main():
         "collisions": 0,
         "parked": False,
         "follow_cam": False,
-        "deterministic": not args.train_live and not args.stochastic,
+        "deterministic": not args.train_live and args.deterministic,
         "acc": 0.0,
         "hold": 0,          # >0: đang giữ khung hình cuối episode
         "prev_pose": None,

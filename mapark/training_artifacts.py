@@ -195,8 +195,14 @@ def export_3d_milestone_gifs(
     seed=None,
     episodes_file=None,
     model_path=None,
+    runs_per_episode=GIF_RUNS_PER_MILESTONE,
 ):
     episodes = tuple(int(episode) for episode in episodes)
+    runs_per_episode = int(runs_per_episode)
+    if runs_per_episode < 1:
+        raise ValueError("runs_per_episode must be at least 1")
+    if any(episode < 1 for episode in episodes):
+        raise ValueError("Episode numbers must be 1-based positive integers")
     output_dir = Path(output_dir)
     if not output_dir.is_absolute():
         output_dir = PROJECT_ROOT / output_dir
@@ -225,7 +231,7 @@ def export_3d_milestone_gifs(
     recording_count = len(load_episodes(recording_path))
     reached_milestones = []
     for milestone in episodes:
-        last_episode = milestone + GIF_RUNS_PER_MILESTONE - 1
+        last_episode = milestone + runs_per_episode - 1
         if last_episode <= recording_count:
             reached_milestones.append(milestone)
         else:
@@ -249,7 +255,7 @@ def export_3d_milestone_gifs(
 
     gif_paths = []
     for episode in reached_milestones:
-        for actual_episode in range(episode, episode + GIF_RUNS_PER_MILESTONE):
+        for actual_episode in range(episode, episode + runs_per_episode):
             gif_path = output_dir / f"ep_{actual_episode:03d}.gif"
             command = [
                 sys.executable,
@@ -280,7 +286,11 @@ def export_3d_milestone_gifs(
             subprocess.run(command, cwd=PROJECT_ROOT, check=True)
             gif_paths.append(gif_path)
     if not gif_paths:
-        print("[gif] no requested milestone has three recorded episodes", flush=True)
+        print(
+            f"[gif] no requested episode has {runs_per_episode} recorded "
+            "episode(s)",
+            flush=True,
+        )
     return gif_paths
 
 

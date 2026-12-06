@@ -101,12 +101,21 @@ def main():
         args.reuse_existing,
     )
 
+    render_recovery_config = copy.deepcopy(recovery_config)
+    render_normal_config = copy.deepcopy(normal_config)
+    for render_config in (render_recovery_config, render_normal_config):
+        render_config["training"]["random_target_slot"] = False
+        render_config["training"]["fixed_layout"] = {
+            "enabled": True,
+            "target_slot": 2,
+        }
+
     gif_path = output_dir / "reward_comparison.gif"
     render_reward_comparison(
         model_recovery,
         model_normal,
-        recovery_config,
-        normal_config,
+        render_recovery_config,
+        render_normal_config,
         gif_path,
         seed=args.seed,
         labels=["COLLISION RECOVERY", "NORMAL COLLISION"],

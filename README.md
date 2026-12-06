@@ -29,7 +29,9 @@ Mô phỏng 2D bài toán xe tự đỗ, gồm 2 hướng tiếp cận:
 6. **Live training 3D**: `run_3d.py --train-live` khởi tạo policy ngẫu nhiên,
    cập nhật PPO trong khi xe chạy; hệ số entropy giảm dần theo timestep và HUD
    hiển thị tiến độ, số lần đỗ và va chạm. Model lưu mỗi 10.000 bước và ở mốc
-   hoàn tất.
+   hoàn tất. Khi chạy model đã train, viewer mặc định lấy mẫu hành động theo
+   phân phối xác suất của policy như lúc train; dùng `--deterministic` để luôn
+   chọn hành động có xác suất cao nhất.
 7. **Curriculum 9 ô xuất phát**: trên map `VuongGoc`, xe xuất phát tại một trong
    9 ô ở hàng đường dưới cùng (đánh số 1–9 từ trái sang phải); giữ vị trí đó
    trong 50 episode rồi chọn ngẫu nhiên vị trí mới, không lặp ô của block trước.
@@ -38,7 +40,8 @@ Mô phỏng 2D bài toán xe tự đỗ, gồm 2 hướng tiếp cận:
    mỗi mốc xuất ba episode thực tế liên tiếp, tổng cộng tối đa 12 GIF
    (ví dụ `ep_630.gif`–`ep_632.gif`). Mỗi GIF được đồng bộ đúng 400 frame;
    nếu episode kết thúc sớm, cảnh cuối được giữ đến frame 400. Mốc chưa đạt
-   được sẽ được báo và bỏ qua.
+   được sẽ được báo và bỏ qua. Có thể chỉ định episode riêng bằng
+   `--episodes 632 1000`; chế độ này chỉ xuất đúng các episode được chọn.
    Cấu hình `VuongGoc` cố định đích tại slot 2 (`target_slot: 2`) để so sánh
    tiến trình học trên cùng một ô đỗ. HUD ghi số
    episode, không nhầm với timestep train. Map không bị thay đổi.
@@ -77,6 +80,9 @@ Mô phỏng 2D bài toán xe tự đỗ, gồm 2 hướng tiếp cận:
 # Chọn chế độ va chạm khi train hoặc chạy viewer 3D
 .venv311\Scripts\python.exe scripts\train_ppo.py --collision-mode recovery
 .venv311\Scripts\python.exe scripts\run_3d.py --collision-mode normal
+# Chạy model với hành động lấy mẫu ngẫu nhiên (mặc định), hoặc ép chọn hành động xác suất cao nhất
+.venv311\Scripts\python.exe scripts\run_3d.py --model models\run_fixed_slot_50000_steps\ppo_park_tiles.zip
+.venv311\Scripts\python.exe scripts\run_3d.py --model models\run_fixed_slot_50000_steps\ppo_park_tiles.zip --deterministic
 
 # Huấn luyện từ đầu và xem xe học trực tiếp trong 3D (đúng 50.000 timestep)
 .venv311\Scripts\python.exe scripts\run_3d.py --train-live --map-config configs\maps.json --map configs\maps.json --map-name VuongGoc --timesteps 50000 --collision-mode recovery --seed 17
@@ -89,6 +95,9 @@ Mô phỏng 2D bài toán xe tự đỗ, gồm 2 hướng tiếp cận:
 
 # Xuất GIF cho các mốc episode đã đạt được trong lần train slot cố định
 .venv311\Scripts\python.exe scripts\export_progress_gifs_3d.py --map-config configs\maps.json --map configs\maps.json --map-name VuongGoc --output-dir models\run_fixed_slot_50000_steps\gifs --episodes-file models\run_fixed_slot_50000_steps\episodes --model models\run_fixed_slot_50000_steps\ppo_park_tiles.zip
+
+# Chỉ xuất đúng episode 632 và 1000 từ cùng lần train
+.venv311\Scripts\python.exe scripts\export_progress_gifs_3d.py --map-config configs\maps.json --map configs\maps.json --map-name VuongGoc --output-dir models\run_fixed_slot_50000_steps\gifs --episodes-file models\run_fixed_slot_50000_steps\episodes --model models\run_fixed_slot_50000_steps\ppo_park_tiles.zip --episodes 632 1000
 
 # Đánh giá model đã train, lưu success rate và collision rate vào JSON
 .venv311\Scripts\python.exe scripts\evaluate_ppo.py --map-config configs\maps.json --map configs\maps.json --map-name VuongGoc --model models\run_fixed_slot_50000_steps\ppo_park_tiles.zip --episodes 20 --seed 9000 --output models\run_fixed_slot_50000_steps\evaluation.json
