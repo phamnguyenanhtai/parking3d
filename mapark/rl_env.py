@@ -69,7 +69,12 @@ class ParkingEnv(gym.Env):
         self.start_position_resample_episodes = max(
             1, int(tc.get("start_position_resample_episodes", 50))
         )
+        self.start_position_successes_before_switch = max(
+            1, int(tc.get("start_position_successes_before_switch", 20))
+        )
         self._start_position_block = -1
+        self._pending_start_switch = False
+        self.start_position_successes = 0
         self._selected_start_position = None
         self.start_position_id = None
         self.num_slots = len(self.world.slots)
@@ -354,9 +359,11 @@ class ParkingEnv(gym.Env):
         self.total_successes += 1
         self.layout_successes += 1
         self.target_successes += 1
+        self.start_position_successes += 1
+        if self.start_position_successes >= self.start_position_successes_before_switch:
+            self._pending_start_switch = True
         if (
-            not self.fixed_layout
-            and self.random_target_slot
+            self.random_target_slot
             and self.target_successes >= self.target_successes_before_switch
         ):
             self._pending_target_switch = True
@@ -370,6 +377,9 @@ class ParkingEnv(gym.Env):
         info["total_successes"] = self.total_successes
         info["target_successes"] = self.target_successes
         info["target_successes_before_switch"] = self.target_successes_before_switch
+        info["start_position_successes"] = self.start_position_successes
+        info["start_position_successes_before_switch"] = self.start_position_successes_before_switch
+        info["start_switch_pending"] = self._pending_start_switch
         info["target_switch_pending"] = self._pending_target_switch
         info["decoy_spawned"] = self.decoy_spawned
 
@@ -420,10 +430,6 @@ class ParkingEnv(gym.Env):
             self.start_position_id = None
             return
 
-        block = (self.episode_index - 1) // self.start_position_resample_episodes
-        if block == self._start_position_block:
-            return
-
         candidates = [
             position for position in self.start_positions
             if position["id"] != self.start_position_id
@@ -433,7 +439,6 @@ class ParkingEnv(gym.Env):
         index = int(self.np_random.integers(len(candidates)))
         self._selected_start_position = candidates[index]
         self.start_position_id = int(self._selected_start_position["id"])
-        self._start_position_block = block
 
     def _draw_car_pose(self):
         fixed_pose = self._fixed_cfg.get("start_pose")
@@ -462,6 +467,13 @@ class ParkingEnv(gym.Env):
         super().reset(seed=seed)
         self.episode_index += 1
 
+        if self._pending_start_switch:
+            self._pending_start_switch = False
+            self.start_position_successes = 0
+            self._select_start_position()
+        elif self._selected_start_position is None and self.start_positions:
+            self._select_start_position()
+
         if self._pending_target_switch:
             self._prev_target_index = self._locked_target_index
             self._locked_target_index = None
@@ -475,7 +487,6 @@ class ParkingEnv(gym.Env):
 
         self.target_index = self._lock_target_slot()
         self.world.target_index = self.target_index
-        self._select_start_position()
         self._draw_car_pose()
 
         slot = self.world.slots[self.target_index]
@@ -497,6 +508,8 @@ class ParkingEnv(gym.Env):
             "target_successes_before_switch": self.target_successes_before_switch,
             "total_successes": self.total_successes,
             "start_position_id": self.start_position_id,
+            "start_position_successes": self.start_position_successes,
+            "start_position_successes_before_switch": self.start_position_successes_before_switch,
             "start_position_block": (
                 self._start_position_block + 1
                 if self.start_position_id is not None
@@ -564,6 +577,8 @@ class ParkingEnv(gym.Env):
             "layout_successes": self.layout_successes,
             "target_successes": self.target_successes,
             "target_successes_before_switch": self.target_successes_before_switch,
+            "start_position_successes": self.start_position_successes,
+            "start_position_successes_before_switch": self.start_position_successes_before_switch,
             "total_successes": self.total_successes,
             "is_success": False,
             "is_collision": False,

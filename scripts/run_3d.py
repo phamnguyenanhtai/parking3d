@@ -967,7 +967,7 @@ def main():
                 f"Model: {state['model_label']} ({state['ckpt'] + 1}/{len(ckpts)}) | Env: {state['env_id'] + 1}/{n_envs}\n"
                 f"Layout: {env.layout_index} ({env.layout_successes}/{lay_tgt}) | Target slot: {target_idx} | Decoys: {decoy_ids}\n"
                 f"Start cell: {env.start_position_id}/9 | "
-                f"Switch every {env.start_position_resample_episodes} episodes\n"
+                f"Start switch: {env.start_position_successes}/{env.start_position_successes_before_switch} successes\n"
                 f"Speed: x{SPEED_STEPS[state['speed_idx']]} | Episodes: {state['episodes']} | Parked: {state['successes']}\n"
                 f"[SPACE] Pause  [Arrows] Speed  [R] Reset  [M] Det/Stoch  [1-{n_envs}] Env  [TAB] Menu  "
                 f"[ / ] Checkpoint  [N/B] Layout +/-  [L] Lock layout  [C] Follow Cam"

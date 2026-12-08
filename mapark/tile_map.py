@@ -23,6 +23,7 @@ DEFAULT_TRAINING = {
     "decoy_success_target": 20,
     "random_target_slot": True,
     "target_successes_before_switch": 30,
+    "start_position_successes_before_switch": 20,
     "start_position_tiles": None,
     "start_position_resample_episodes": 50,
     "success_dist": 8.0,

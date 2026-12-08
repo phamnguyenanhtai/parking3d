@@ -1,0 +1,65 @@
+GIAI THICH ACTOR-CRITIC TRONG PPO
+
+1. Cac ky hieu
+
+- o_t (observation): thong tin quan sat duoc tai thoi diem t.
+- a_t (action): hanh dong actor chon dua tren observation o_t.
+- r_t (reward): diem thuong moi truong tra ve sau khi thuc hien a_t.
+- o_(t+1): observation moi sau khi moi truong cap nhat trang thai.
+
+2. Actor lam gi?
+
+Actor hoc chinh sach pi_theta(a|o), tuc la chon hanh dong dua tren
+observation. Trong bai toan do xe, action co the la dieu khien tien/lui,
+re trai/phai hoac dung xe.
+
+Luong xu ly:
+
+    o_t -> Actor -> a_t -> Moi truong
+
+3. Critic lam gi trong PPO cua project?
+
+Project su dung PPO cua Stable-Baselines3 voi MlpPolicy. Trong PPO chuan,
+critic nhan observation o_t va uoc luong gia tri trang thai:
+
+    V(o_t)
+
+V(o_t) du doan tong reward ky vong co the nhan duoc tu trang thai hien tai.
+Critic khong nhan a_t truc tiep lam dau vao trong cach cai dat nay.
+
+4. a_t lien quan gi den critic?
+
+Action a_t duoc dua vao moi truong. Moi truong tra ve reward va observation
+ke tiep:
+
+    (o_t, a_t) -> (r_t, o_(t+1))
+
+Vi vay, a_t anh huong gian tiep den critic thong qua reward r_t va trang thai
+ke tiep o_(t+1). Critic dung cac thong tin nay de danh gia trang thai va tinh
+advantage cho actor hoc.
+
+Vi du TD error:
+
+    delta_t = r_t + gamma * V(o_(t+1)) - V(o_t)
+
+Trong do gamma la he so chiet khau. Advantage uoc luong hanh dong vua chon
+tot hon hay kem hon muc ky vong; PPO dung no de cap nhat actor.
+
+5. Phan biet V(o_t) va Q(o_t, a_t)
+
+- V(o_t): gia tri cua trang thai; day la dang critic trong PPO chuan cua
+  project.
+- Q(o_t, a_t): gia tri cua mot cap trang thai-hanh dong cu the; dang critic
+  nay nhan ca observation va action, thuong gap trong cac thuat toan dung
+  Q-function.
+
+Neu so do tren lop ve critic nhan ca o_t va a_t, co the so do dang mo ta
+Q(o_t, a_t), khong phai critic V(o_t) mac dinh cua PPO trong project nay.
+
+Tom tat:
+
+    Actor:   o_t -> chon a_t
+    Env:     (o_t, a_t) -> r_t, o_(t+1)
+    Critic:  o_t -> uoc luong V(o_t)
+    PPO:     dung reward, gia tri critic va advantage de cap nhat actor
+             va critic

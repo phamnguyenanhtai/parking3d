@@ -36,33 +36,39 @@ class StartPositionCurriculumTests(unittest.TestCase):
             )
             self.assertFalse(self.env.world.car_collides(self.env.car.obb()))
 
-    def test_start_cell_changes_only_after_each_50_episode_block(self):
-        _, info = self.env.reset(seed=17)
-        first_id = self.env.start_position_id
-        self.assertIn(first_id, range(1, 10))
-        self.assertEqual(info["start_position_id"], first_id)
-        self.assertEqual(info["start_position_block"], 1)
+    def test_start_cell_changes_after_20_successes(self):
+        config = build_runtime_config(
+            "configs/maps.json",
+            "configs/maps.json",
+            "VuongGoc",
+        )
+        config["training"].update(
+            decoy_count=0,
+            random_target_slot=False,
+            random_start_pose=False,
+            start_position_successes_before_switch=20,
+        )
+        env = ParkingEnv(config)
+        try:
+            env.reset(seed=17)
+            first_id = env.start_position_id
 
-        for _ in range(49):
-            self.env.reset()
-        self.assertEqual(self.env.episode_index, 50)
-        self.assertEqual(self.env.start_position_id, first_id)
+            for successes in range(1, 21):
+                slot = env.world.slots[env.target_index]
+                env.car.commit((slot.cx, slot.cy, slot.theta, 0.0, 0.0))
+                _, _, terminated, _, info = env.step(env.stop_action)
+                self.assertTrue(terminated)
+                self.assertTrue(info["is_success"])
+                _, reset_info = env.reset()
 
-        _, info = self.env.reset()
-        second_id = self.env.start_position_id
-        self.assertEqual(self.env.episode_index, 51)
-        self.assertNotEqual(second_id, first_id)
-        self.assertEqual(info["start_position_block"], 2)
-
-        for _ in range(49):
-            self.env.reset()
-        self.assertEqual(self.env.episode_index, 100)
-        self.assertEqual(self.env.start_position_id, second_id)
-
-        _, info = self.env.reset()
-        self.assertEqual(self.env.episode_index, 101)
-        self.assertNotEqual(self.env.start_position_id, second_id)
-        self.assertEqual(info["start_position_block"], 3)
+                if successes < 20:
+                    self.assertEqual(reset_info["start_position_id"], first_id)
+                    self.assertEqual(reset_info["start_position_successes"], successes)
+                else:
+                    self.assertNotEqual(reset_info["start_position_id"], first_id)
+                    self.assertEqual(reset_info["start_position_successes"], 0)
+        finally:
+            env.close()
 
     def test_map_config_keeps_the_target_at_the_same_parking_slot(self):
         for _ in range(5):
@@ -105,6 +111,45 @@ class StartPositionCurriculumTests(unittest.TestCase):
                 else:
                     self.assertNotEqual(reset_info["target_slot"], first_target)
                     self.assertEqual(reset_info["target_successes"], 0)
+        finally:
+            env.close()
+
+    def test_fixed_layout_target_changes_after_30_successes(self):
+        config = build_runtime_config(
+            "configs/maps.json",
+            "configs/maps.json",
+            "VuongGoc",
+        )
+        config["training"].update(
+            decoy_count=2,
+            decoy_success_target=5,
+            random_target_slot=True,
+            fixed_layout={
+                "enabled": True,
+                "target_slot": 2,
+            },
+            random_start_pose=False,
+            target_successes_before_switch=30,
+        )
+        env = ParkingEnv(config)
+        try:
+            env.reset(seed=17)
+            first_target = env.target_index
+
+            for successes in range(1, 31):
+                slot = env.world.slots[env.target_index]
+                env.car.commit((slot.cx, slot.cy, slot.theta, 0.0, 0.0))
+                _, _, terminated, truncated, info = env.step(env.stop_action)
+
+                self.assertTrue(terminated)
+                self.assertFalse(truncated)
+                self.assertTrue(info["is_success"])
+                _, reset_info = env.reset()
+
+                if successes < 30:
+                    self.assertEqual(reset_info["target_slot"], first_target)
+                else:
+                    self.assertNotEqual(reset_info["target_slot"], first_target)
         finally:
             env.close()
 

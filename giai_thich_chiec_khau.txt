@@ -1,0 +1,9 @@
+Mục đích của việc giảm trọng số reward tương lai là giúp AI cân bằng giữa kết quả sớm và kết quả lâu dài. Reward ở xa bị chiết khấu nhiều hơn vì phải chờ nhiều bước mới nhận được; reward gần thì có trọng số lớn hơn.
+
+Ví dụ, nếu (\gamma=0.9), reward (+10) nhận được sau 5 bước có giá trị hiện tại xấp xỉ:
+
+[
+10 \times 0.9^5 \approx 5.9
+]
+
+Trong bài toán đỗ xe, điều này giúp AI ưu tiên những cách đỗ đạt mục tiêu hiệu quả, thay vì chọn một hành động chỉ có lợi rất xa về sau. Nhưng nếu (\gamma) quá thấp, AI có thể chỉ nhìn lợi ích trước mắt và không kiên nhẫn thực hiện các bước cần thiết để đỗ. Vì vậy, (\gamma) phải được chọn phù hợp với độ dài nhiệm vụ.
