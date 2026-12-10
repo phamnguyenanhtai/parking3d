@@ -77,6 +77,60 @@ def lerp_angle(a, b, t):
     return a + d * t
 
 
+def _print_ascii_table(title, headers, rows):
+    widths = [max(len(str(header)), *(len(str(row[i])) for row in rows)) for i, header in enumerate(headers)]
+    border = "+-" + "-+-".join("-" * width for width in widths) + "-+"
+
+    def print_header():
+        print(border, flush=True)
+        print("| " + " | ".join(str(value).ljust(widths[i]) for i, value in enumerate(headers)) + " |", flush=True)
+        print(border, flush=True)
+
+    print(f"\n{title}", flush=True)
+    print_header()
+    for row_index, row in enumerate(rows, start=1):
+        if row_index > 1 and (row_index - 1) % 20 == 0:
+            print(f"--- {title}: rows {row_index}-{min(row_index + 19, len(rows))} ---", flush=True)
+            print_header()
+        print("| " + " | ".join(str(value).ljust(widths[i]) for i, value in enumerate(row)) + " |", flush=True)
+    print(border, flush=True)
+
+
+def print_episode_step_table(episode_number, rows, sensor_names, slots):
+    """Print grouped, labeled PPO data tables for one complete episode."""
+    print(f"\n========== EPISODE {episode_number}: PPO STEP DATA ({len(rows)} steps) ==========", flush=True)
+    _print_ascii_table(
+        "A) XE VA O DO (toa do pixel)",
+        ("Step", "Xe X", "Xe Y", "Xe goc deg", "ID o dich", "Dich X", "Dich Y", "Khoang cach"),
+        [(r["step"], f"{r['car_x']:.2f}", f"{r['car_y']:.2f}", f"{r['car_theta_deg']:.1f}",
+          r["target_id"], f"{r['target_x']:.2f}", f"{r['target_y']:.2f}", f"{r['target_dist']:.2f}") for r in rows],
+    )
+    sensor_labels = {
+        "F": "F tien", "FR": "FR cheo phai", "R": "R phai", "BR": "BR lui-phai",
+        "B": "B lui", "BL": "BL lui-trai", "L": "L trai", "FL": "FL cheo-trai",
+    }
+    _print_ascii_table(
+        "B) CAM BIEN (khoang cach toi vat can, pixel)",
+        ("Step", *(f"{name}: {sensor_labels.get(name, name)}" for name in sensor_names)),
+        [(r["step"], *(f"{r['sensors'][name]:.2f}" for name in sensor_names)) for r in rows],
+    )
+    _print_ascii_table(
+        "C) ACTION VA DIEM PPO (diem moi step)",
+        ("Step", "Action ID", "Action (ga, lai)", "Tong reward", "Shaping", "Phat buoc",
+         "Phat va cham", "Thuong do", "Phat timeout"),
+        [(r["step"], r["action_id"], r["action_name"],
+          *(f"{r['reward_terms'].get(key, 0.0):+.3f}" for key in
+            ("total", "shaping", "step", "collision", "success", "timeout"))) for r in rows],
+    )
+    _print_ascii_table(
+        "D) TOA DO CAC O DO (pixel)",
+        ("ID o", "X", "Y", "Goc deg", "Dai", "Rong"),
+        [(i, f"{s.cx:.2f}", f"{s.cy:.2f}", f"{math.degrees(s.theta):.1f}",
+          f"{s.length:.2f}", f"{s.width:.2f}") for i, s in enumerate(slots)],
+    )
+    print(f"========== END EPISODE {episode_number} ==========", flush=True)
+
+
 def main():
     """Khởi chạy viewer Ursina, PPO inference/live training hoặc replay episode."""
     parser = argparse.ArgumentParser(description="Run PPO agent in 3D with Ursina")
@@ -464,6 +518,8 @@ def main():
         "obs": None,
         "info": {},
         "reward_terms": {},
+        "episode_step_rows": [],
+        "last_step_sensors": {},
         "replay_reward_terms": None,
         "replay_reward_estimated": False,
         "replay_step_reward": 0.0,
@@ -572,6 +628,7 @@ def main():
             state["obs"], state["info"] = env.reset()
         state["total_reward"] = 0.0
         state["reward_terms"] = {}
+        state["episode_step_rows"] = []
         state["collisions"] = 0
         state["parked"] = False
         state["status"] = status
@@ -898,6 +955,11 @@ def main():
             state["status"] = "COLLIDED!"
         else:
             state["status"] = "Timeout"
+        if args.train_live:
+            print_episode_step_table(
+                state["episodes"], state["episode_step_rows"],
+                ParkingEnv.SENSOR_ORDER, env.world.slots,
+            )
         # Giữ nguyên pose cuối và reward để người xem kịp nhìn
         state["prev_pose"] = state["cur_pose"]
         state["acc"] = 0.0
@@ -959,6 +1021,34 @@ def main():
                 state["info"] = info
                 state["reward_terms"] = info.get("reward_terms", {})
                 state["total_reward"] += reward
+                if args.train_live:
+                    sensor_readings = sense_all(env.world, env.car, max_range=env.sensor_range)
+                    state["last_step_sensors"] = {
+                        name: float(sensor_readings[name][0])
+                        for name in ParkingEnv.SENSOR_ORDER
+                    }
+                    target_id = int(info.get("target_slot", env.target_index))
+                    target_slot = env.world.slots[target_id]
+                    throttle, steer_input = env._actions[int(action)]
+                    throttle_name = {1: "forward", -1: "reverse", 0: "stop"}[throttle]
+                    step_terms = dict(info.get("reward_terms", {}))
+                    step_terms["total"] = float(reward)
+                    state["episode_step_rows"].append({
+                        "step": int(env.step_count),
+                        "action_id": int(action),
+                        "action_name": f"{throttle_name}, steer={steer_input:+.1f}",
+                        "car_x": float(env.car.x),
+                        "car_y": float(env.car.y),
+                        "car_theta_deg": math.degrees(env.car.theta),
+                        "target_id": target_id,
+                        "target_x": float(target_slot.cx),
+                        "target_y": float(target_slot.cy),
+                        "target_dist": float(info.get("dist", math.hypot(
+                            target_slot.cx - env.car.x, target_slot.cy - env.car.y
+                        ))),
+                        "sensors": dict(state["last_step_sensors"]),
+                        "reward_terms": step_terms,
+                    })
                 state["collisions"] += int(bool(info.get("is_collision")))
                 state["prev_pose"] = state["cur_pose"]
                 state["cur_pose"] = (env.car.x, env.car.y, env.car.theta)
@@ -1041,6 +1131,16 @@ def main():
             f" timeout={float(last_terms.get('timeout', 0.0)):+.3f}"
         )
         if args.train_live:
+            sensor_detail = "Sensors px: " + " ".join(
+                f"{name}={state['last_step_sensors'].get(name, 0.0):.1f}"
+                for name in ParkingEnv.SENSOR_ORDER
+            )
+            target_id = state["info"].get("target_slot")
+            if target_id is not None and 0 <= int(target_id) < len(env.world.slots):
+                target = env.world.slots[int(target_id)]
+                target_detail = f"Target slot {target_id}: x={target.cx:.1f}, y={target.cy:.1f}"
+            else:
+                target_detail = "Target slot: unavailable"
             hud_text.text = (
                 f"Training: {state['training_step']:,}/{args.timesteps:,} steps"
                 f" | entropy: {state['training_ent_coef']:.4f}"
@@ -1049,6 +1149,7 @@ def main():
                 f" | Collisions: {state['collisions']}"
                 f" | Start cell: {env.start_position_id}/9\n"
                 f"Reward: {state['total_reward']:.2f} | {reward_detail}\n"
+                f"{sensor_detail}\n{target_detail}\n"
                 f"Status: {state['status']}{hold_str}"
                 f" | Mode: {mode_str}\n"
                 f"Speed: x{SPEED_STEPS[state['speed_idx']]}"
