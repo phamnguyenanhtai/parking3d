@@ -17,6 +17,7 @@ from mapark.training_artifacts import (
 
 
 def verify_run(run_dir):
+    """Kiểm tra model, report, episode và GIF đầu ra của pipeline."""
     model_path = run_dir / "ppo_park_tiles.zip"
     report_path = run_dir / "evaluation.json"
     episodes_dir = run_dir / "episodes"
@@ -68,6 +69,7 @@ def verify_run(run_dir):
 
 
 def main():
+    """Đọc thư mục run từ CLI và kiểm tra các artifact bắt buộc."""
     parser = argparse.ArgumentParser(
         description="Verify outputs created by scripts/run_pipeline.bat"
     )

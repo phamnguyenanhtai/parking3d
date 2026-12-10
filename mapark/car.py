@@ -4,7 +4,10 @@ from Unimportant.geometry import OBB
 
 
 class BicycleCar:
+    """Mô hình xe đạp động học dùng để mô phỏng chuyển động xe."""
+
     def __init__(self, x, y, theta, length=44, width=20, wheelbase=28):
+        """Khởi tạo pose, kích thước xe và các giới hạn vận tốc/đánh lái."""
         self.x = float(x)
         self.y = float(y)
         self.theta = float(theta)
@@ -22,6 +25,7 @@ class BicycleCar:
         self.steer_rate = math.radians(150)
 
     def obb(self):
+        """Tạo hộp OBB biểu diễn thân xe tại pose hiện tại."""
         return OBB(self.x, self.y, self.length, self.width, self.theta)
 
     def propose(self, dt, throttle, steer_input):
@@ -55,4 +59,5 @@ class BicycleCar:
         return new_x, new_y, new_theta, new_v, new_steer
 
     def commit(self, state):
+        """Áp dụng trạng thái xe đã được tính bởi `propose`."""
         self.x, self.y, self.theta, self.v, self.steer = state

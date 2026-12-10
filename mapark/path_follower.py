@@ -2,18 +2,23 @@ import math
 
 
 class PathFollower:
+    """Điều khiển xe bám theo đường đi có sẵn bằng phương pháp pure pursuit."""
+
     def __init__(self, lookahead=45.0):
+        """Khởi tạo khoảng nhìn trước và trạng thái theo dõi đường."""
         self.path = []
         self.idx = 0
         self.lookahead = lookahead
         self.done = False
 
     def set_path(self, path):
+        """Đặt đường đi mới và đưa chỉ số theo dõi về điểm đầu."""
         self.path = path
         self.idx = 0
         self.done = False
 
     def _target(self, car):
+        """Chọn điểm trên đường đi nằm phía trước xe theo khoảng nhìn trước."""
         if self.idx >= len(self.path):
             return self.path[-1]
         # Bỏ qua các điểm đã ở gần

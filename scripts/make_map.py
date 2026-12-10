@@ -65,6 +65,7 @@ THEME_CONFIG = {
 
 
 def build_map(map_cfg: dict) -> dict:
+    """Chuyển lưới tile/object sang cấu trúc map JSON dùng bởi mô phỏng."""
     tiles = map_cfg["tiles"]
     objects = map_cfg["objects"]
 
@@ -147,6 +148,7 @@ def build_map(map_cfg: dict) -> dict:
 
 
 def main():
+    """Sinh các file JSON bản đồ từ dữ liệu nguồn tích hợp trong script."""
     for map_cfg in SOURCE_DATA["maps"]:
         data = build_map(map_cfg)
         file_slug = map_cfg["name"].lower()

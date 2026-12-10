@@ -16,6 +16,7 @@ from mapark.training_artifacts import render_reward_comparison
 
 
 def train_mode(config, output_path, timesteps, seed, reuse_existing=False):
+    """Train hoặc nạp model cho một chế độ xử lý va chạm."""
     model_path = Path(str(output_path) + ".zip")
     if reuse_existing and model_path.is_file():
         model = PPO.load(str(model_path), device="cpu")
@@ -55,6 +56,7 @@ def train_mode(config, output_path, timesteps, seed, reuse_existing=False):
 
 
 def main():
+    """Huấn luyện hai collision mode rồi xuất GIF so sánh hành vi."""
     parser = argparse.ArgumentParser(
         description="Train and compare collision recovery and normal modes"
     )

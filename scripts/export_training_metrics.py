@@ -13,6 +13,7 @@ import numpy as np
 
 
 def read_episode_returns(episodes_dir):
+    """Đọc return của episode từ các file JSONL trong thư mục recordings."""
     returns = []
     for path in sorted(episodes_dir.glob("*.jsonl")):
         with path.open(encoding="utf-8") as stream:
@@ -28,6 +29,7 @@ def read_episode_returns(episodes_dir):
 
 
 def read_tensorboard(event_dir):
+    """Đọc scalar metrics từ các event TensorBoard nếu có."""
     event_files = list(event_dir.rglob("events.out.tfevents.*"))
     if not event_files:
         return []
@@ -50,6 +52,7 @@ def read_tensorboard(event_dir):
 def export_metrics(
     run_dir, output, tensorboard_dir=None, steps_file=None, skip_episodes=False
 ):
+    """Gộp episode, log theo timestep và TensorBoard vào một báo cáo TXT."""
     run_dir = Path(run_dir)
     episodes = [] if skip_episodes else read_episode_returns(run_dir / "episodes")
     events = read_tensorboard(Path(tensorboard_dir) if tensorboard_dir else run_dir)
@@ -96,6 +99,7 @@ def export_metrics(
 
 
 def main():
+    """Xử lý tham số dòng lệnh và xuất báo cáo metrics của một run."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", required=True, help="Training run folder containing episodes/ and/or TensorBoard events")
     parser.add_argument("--output", default=None, help="TXT output path (default: <run-dir>/training_metrics.txt)")

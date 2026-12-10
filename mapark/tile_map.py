@@ -26,52 +26,55 @@ DEFAULT_TRAINING = {
     "start_position_successes_before_switch": 20,
     "start_position_tiles": None,
     "start_position_resample_episodes": 50,
-    "success_dist": 8.0,
-    "success_theta_deg": 20.0,
-    "sensor_range": 150.0,
-    "obs_dist_scale": 890.0,
+    "success_dist": 8.0, # xe phải cách tâm ô đỗ dưới 8 pixel để đạt điều kiện khoảng cách.
+    "success_theta_deg": 20.0,# hướng xe phải lệch hướng ô đỗ dưới 20
+    "sensor_range": 150.0, # cảm biến dò vật cản trong phạm vi tối đa 150 pixel.
+    "obs_dist_scale": 890.0, # dùng để chuẩn hóa khoảng cách tới ô đỗ đưa vào đầu vào PPO
     # Reward va chạm chung + theo từng loại tile/object
     "collision_reward": -10.0,
     "collision_rewards": {
-        "tile:G": -10.0,     # planting
-        "tile:H": -10.0,     # sidewalk
-        "object:B": -6.0,    # bush
-        "object:L": -6.0,    # lamp
+        "tile:G": -10.0,     # planting bồn cây
+        "tile:H": -10.0,     # sidewalk Vỉa hè
+        "object:B": -6.0,    # bush bụi cây
+        "object:L": -6.0,    # lamp cột đèn
         "decoy": -10.0,
     },
-    "start_jitter": [3.0, 3.0, 0.2],
-    "max_speed_fwd": 60.0,
-    "max_speed_rev": 30.0,
-    "accel": 120.0,
-    "decel": 100.0,
-    "log_every_steps": 10_000,
-    "model_out": "models/ppo_park_tiles",
+    "start_jitter": [3.0, 3.0, 0.2],  # Ngẫu nhiên vị trí xuất phát ±3 px theo X/Y và hướng ±0.2 rad.
+    "max_speed_fwd": 60.0,  # Tốc độ tiến tối đa (pixel/giây).
+    "max_speed_rev": 30.0,  # Tốc độ lùi tối đa (pixel/giây).
+    "accel": 120.0,  # Mức tăng tốc khi nhấn tiến/lùi (pixel/giây²).
+    "decel": 100.0,  # Mức giảm tốc khi chọn dừng (pixel/giây²).
+    "log_every_steps": 10_000,  # In thống kê huấn luyện sau mỗi 10.000 bước.
+    "model_out": "models/ppo_park_tiles",  # Đường dẫn gốc để lưu model PPO (thường tạo file .zip).
 }
 
 DEFAULT_PPO = {
-    "learning_rate": 3e-4,
-    "n_steps": 2048,
-    "batch_size": 256,
-    "n_epochs": 10,
-    "gamma": 0.99,
-    "gae_lambda": 0.95,
-    "clip_range": 0.2,
-    "ent_coef": 0.01,
-    "net_arch": [64, 64],
+    "learning_rate": 3e-4,  # Tốc độ cập nhật trọng số của policy mỗi lần học.
+    "n_steps": 2048,  # Số bước mỗi môi trường thu thập trước một lần cập nhật PPO.
+    "batch_size": 256,  # Số mẫu trong mỗi minibatch dùng để cập nhật policy.
+    "n_epochs": 10,  # Số lượt học lại trên dữ liệu rollout của một lần cập nhật.
+    "gamma": 0.99,  # Hệ số chiết khấu reward tương lai; càng cao càng coi trọng kết quả dài hạn.
+    "gae_lambda": 0.95,  # Tham số GAE cân bằng độ ổn định và độ lệch khi ước tính lợi thế.
+    "clip_range": 0.2,  # Giới hạn mức thay đổi policy mỗi lần cập nhật để quá trình học ổn định.
+    "ent_coef": 0.01,  # Mức khuyến khích thử hành động đa dạng để khám phá.
+    "net_arch": [64, 64],  # Mạng policy có 2 lớp ẩn, mỗi lớp 64 nút.
 }
 
 
 def resolve(path):
+    """Đổi đường dẫn tương đối thành đường dẫn tính từ thư mục gốc dự án."""
     p = Path(path)
     return p if p.is_absolute() else (PROJECT_ROOT / p)
 
 
 def load_json(path):
+    """Đọc một file cấu hình hoặc dữ liệu bản đồ dạng JSON."""
     with resolve(path).open("r", encoding="utf-8") as f:
         return json.load(f)
 
 
 def pick_map(map_doc, name=None):
+    """Chọn bản đồ theo tên; nếu không chỉ định thì lấy bản đồ đầu tiên."""
     maps = map_doc.get("maps") or []
     if not maps:
         raise ValueError("Map JSON không có 'maps'")

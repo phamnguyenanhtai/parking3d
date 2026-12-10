@@ -11,6 +11,7 @@ Mỗi episode là một dòng JSON trong `episodes_<uid>.jsonl`:
 
 Phát lại từ file này luôn đúng 100% vì dùng lại dữ liệu đã ghi, không tính lại.
 """
+import csv
 import json
 import os
 import uuid
@@ -27,6 +28,112 @@ def write_meta(path, meta):
         json.dump(meta, f, indent=2, ensure_ascii=False, default=str)
 
 
+class StepRewardLog:
+    """Ghi và in bảng cộng/trừ reward cho từng bước mô phỏng."""
+
+    FIELD_NAMES = ("shaping", "step", "collision", "success", "timeout")
+
+    def __init__(self, out_dir, enabled=True):
+        self.dir = Path(out_dir)
+        self.enabled = bool(enabled)
+        self.path = self.dir / "reward_steps.csv"
+        self._file = None
+        self._writer = None
+        self._step = 0
+        self._episode_steps = {}
+        self._cumulative = {}
+
+        if self.enabled:
+            self.dir.mkdir(parents=True, exist_ok=True)
+            self._file = self.path.open("a", encoding="utf-8", newline="")
+            self._writer = csv.writer(self._file)
+            if self.path.stat().st_size == 0:
+                self._writer.writerow([
+                    "global_step", "env", "episode_step", "episode",
+                    "shaping", "step_penalty", "collision", "success",
+                    "timeout", "reward_total", "cumulative_reward",
+                    "dist", "dtheta_deg", "collision_kinds",
+                ])
+                self._file.flush()
+            print(
+                "[reward-log] Bang cong/tru tung buoc:"
+                f" {self.path}",
+                flush=True,
+            )
+
+    def log(self, env_id, episode_id, reward, info):
+        """In một dòng bảng và ghi dòng tương ứng vào CSV."""
+        if not self.enabled:
+            return
+
+        self._step += 1
+        episode_step = self._episode_steps.get((env_id, episode_id), 0) + 1
+        self._episode_steps[(env_id, episode_id)] = episode_step
+        terms = info.get("reward_terms", {})
+        values = {
+            name: float(terms.get(name, 0.0)) for name in self.FIELD_NAMES
+        }
+        total = float(reward)
+        cumulative_key = (env_id, episode_id)
+        self._cumulative[cumulative_key] = (
+            self._cumulative.get(cumulative_key, 0.0) + total
+        )
+        cumulative_value = self._cumulative[cumulative_key]
+        kinds = ",".join(info.get("collision_kinds", []))
+
+        print(
+            "[reward]"
+            f" step={self._step:6d}"
+            f" env={env_id}"
+            f" ep={episode_id} ep_step={episode_step:3d}"
+            f" | shaping={values['shaping']:+8.3f}"
+            f" step={values['step']:+8.3f}"
+            f" collision={values['collision']:+8.3f}"
+            f" success={values['success']:+8.3f}"
+            f" timeout={values['timeout']:+8.3f}"
+            f" | total={total:+8.3f}"
+            f" cum={cumulative_value:+9.3f}",
+            flush=True,
+        )
+        self._writer.writerow([
+            self._step,
+            env_id,
+            episode_step,
+            episode_id,
+            f"{values['shaping']:.6f}",
+            f"{values['step']:.6f}",
+            f"{values['collision']:.6f}",
+            f"{values['success']:.6f}",
+            f"{values['timeout']:.6f}",
+            f"{total:.6f}",
+            f"{cumulative_value:.6f}",
+            f"{float(info.get('dist', 0.0)):.6f}",
+            f"{float(info.get('dtheta_deg', 0.0)):.6f}",
+            kinds,
+        ])
+        self._file.flush()
+
+        if info.get("is_success"):
+            print(
+                "[success]"
+                f" env={env_id} ep={episode_id}"
+                f" ep_step={episode_step}"
+                f" | success_bonus={values['success']:+.3f}"
+                f" final_step_reward={total:+.3f}"
+                f" episode_return={cumulative_value:+.3f}"
+                f" | dist={float(info.get('dist', 0.0)):.2f}"
+                f" dtheta={float(info.get('dtheta_deg', 0.0)):.2f}deg",
+                flush=True,
+            )
+            self._episode_steps.pop((env_id, episode_id), None)
+            self._cumulative.pop(cumulative_key, None)
+
+    def close(self):
+        if self._file is not None:
+            self._file.close()
+            self._file = None
+
+
 class EpisodeLog:
     """Bộ ghi dùng được cho cả env lúc train (qua RecordingWrapper) lẫn viewer."""
 
@@ -39,6 +146,7 @@ class EpisodeLog:
         episode_offset=0,
         timestep_offset=0,
     ):
+        """Tạo bộ ghi JSONL với offset episode/timestep cho train tiếp nối."""
         self.dir = Path(out_dir)
         self.dir.mkdir(parents=True, exist_ok=True)
         self.uid = tag or f"{os.getpid()}_{uuid.uuid4().hex[:4]}"
@@ -51,9 +159,11 @@ class EpisodeLog:
         self.total_steps = max(0, int(timestep_offset))
         self.cur = None
         self.poses, self.actions, self.rewards = [], [], []
+        self.reward_terms = []
 
     @staticmethod
     def _pose(u):
+        """Lấy pose hiện tại của xe và làm tròn để ghi gọn vào JSONL."""
         c = u.car
         return [round(float(c.x), 2), round(float(c.y), 2), round(float(c.theta), 4),
                 round(float(c.v), 3), round(float(c.steer), 4)]
@@ -82,7 +192,7 @@ class EpisodeLog:
         if extra:
             self.cur.update(extra)
         self.poses = [self._pose(u)]
-        self.actions, self.rewards = [], []
+        self.actions, self.rewards, self.reward_terms = [], [], []
 
     def step(self, env, action, reward, terminated, truncated, info):
         """Gọi ngay sau env.step(). Trả về bản ghi nếu episode vừa kết thúc."""
@@ -92,6 +202,10 @@ class EpisodeLog:
         self.poses.append(self._pose(env.unwrapped))
         self.actions.append(int(action))
         self.rewards.append(round(float(reward), 3))
+        self.reward_terms.append({
+            key: round(float(value), 6)
+            for key, value in info.get("reward_terms", {}).items()
+        })
         if terminated or truncated:
             if info.get("is_success"):
                 result = "success"
@@ -104,6 +218,7 @@ class EpisodeLog:
         return None
 
     def _flush(self, result):
+        """Hoàn tất episode hiện tại và append bản ghi JSONL ra đĩa."""
         rec = self.cur
         rec.update(
             result=result,
@@ -113,6 +228,7 @@ class EpisodeLog:
             poses=self.poses,
             actions=self.actions,
             rewards=self.rewards,
+            reward_terms=self.reward_terms,
         )
         if self.f is None:
             self.f = open(self.path, "a", encoding="utf-8")
@@ -122,6 +238,7 @@ class EpisodeLog:
         return rec
 
     def close(self):
+        """Đánh dấu episode dở dang và đóng file ghi nếu đang mở."""
         if self.cur is not None:
             self._flush("aborted")
         if self.f is not None:
@@ -141,6 +258,7 @@ class RecordingWrapper(gym.Wrapper):
         episode_offset=0,
         timestep_offset=0,
     ):
+        """Bọc Gymnasium env để tự ghi episode khi reset/step/close."""
         super().__init__(env)
         self.log = EpisodeLog(
             out_dir,
@@ -151,16 +269,19 @@ class RecordingWrapper(gym.Wrapper):
         )
 
     def reset(self, **kwargs):
+        """Reset môi trường và bắt đầu bản ghi cho episode mới."""
         obs, info = self.env.reset(**kwargs)
         self.log.begin(self.env, info)
         return obs, info
 
     def step(self, action):
+        """Chuyển action tới env rồi ghi trạng thái/reward của bước đó."""
         obs, reward, terminated, truncated, info = self.env.step(action)
         self.log.step(self.env, action, reward, terminated, truncated, info)
         return obs, reward, terminated, truncated, info
 
     def close(self):
+        """Đóng bản ghi episode trước khi đóng môi trường gốc."""
         self.log.close()
         return super().close()
 

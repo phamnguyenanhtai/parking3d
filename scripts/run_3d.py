@@ -11,12 +11,13 @@ from ursina import *
 import random as pyrandom
 import numpy as np
 import re as pyre
+import atexit
 import time as pytime
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from mapark.recorder import EpisodeLog, load_episodes, write_meta
+from mapark.recorder import EpisodeLog, StepRewardLog, load_episodes, write_meta
 from mapark.live_training import LivePPOTrainer
 from mapark.rl_env import ParkingEnv
 from mapark.sensors import sense_all
@@ -66,15 +67,18 @@ def hex_to_ursina(c, default=color.gray):
 
 
 def to_3d_pos(x2d, y2d, y_height=0.0):
+    """Đổi tọa độ mặt phẳng 2D sang trục X/Z của Ursina."""
     return Vec3(x2d, y_height, -y2d)
 
 
 def lerp_angle(a, b, t):
+    """Nội suy góc theo cung ngắn nhất để xe quay mượt khi render."""
     d = (b - a + math.pi) % (2 * math.pi) - math.pi
     return a + d * t
 
 
 def main():
+    """Khởi chạy viewer Ursina, PPO inference/live training hoặc replay episode."""
     parser = argparse.ArgumentParser(description="Run PPO agent in 3D with Ursina")
     parser.add_argument("--map-config", default="configs/parking_map_config.json")
     parser.add_argument("--map", default="configs/maps.json")
@@ -148,6 +152,7 @@ def main():
         parser.error("--gif-pad-frames must not be negative")
 
     def parse_window_pair(value, separator, option):
+        """Đọc cặp số từ tham số cửa sổ hoặc báo lỗi CLI nếu sai định dạng."""
         if value is None:
             return None
         try:
@@ -215,6 +220,7 @@ def main():
 
     # --- Danh sách checkpoint trong cùng thư mục với model ---
     def step_of(p):
+        """Lấy số timestep từ tên file checkpoint để sắp xếp model."""
         m = pyre.search(r"_(\d+)_steps\.zip$", p.name)
         return int(m.group(1)) if m else 0
 
@@ -246,6 +252,7 @@ def main():
     orig_success_target = max(1, int(tr.get("decoy_success_target", 20)))
 
     def rp(x):
+        """Giải quyết đường dẫn replay tương đối theo gốc project."""
         q = Path(x)
         return q if q.is_absolute() else ROOT / q
 
@@ -283,6 +290,14 @@ def main():
         })
         print(f"[record] ghi vào {run_dir}")
 
+    reward_log_dir = (
+        run_dir
+        if replay_eps is None and not args.no_record
+        else rp(args.record_dir) / ("reward_" + pytime.strftime("%Y%m%d_%H%M%S"))
+    )
+    reward_log = StepRewardLog(reward_log_dir, enabled=replay_eps is None)
+    atexit.register(reward_log.close)
+
     # --- Kiểm tra env khớp với model đã train ---
     exp_shape = model.observation_space.shape
     got_shape = getattr(getattr(env, "observation_space", None), "shape", None)
@@ -319,6 +334,7 @@ def main():
         obj_specs = legend.get("objects", {})
 
         def tile_is_wall(ch):
+            """Xác định ký hiệu tile nào cần dựng thành tường 3D."""
             spec = tile_specs.get(ch) or {}
             return bool(spec.get("solid", False)) or ch in WALL_CHARS
 
@@ -428,6 +444,7 @@ def main():
     OVERVIEW_TARGET_Z = -env.world.width * 1.1
 
     def set_overview_cam():
+        """Đặt camera nhìn toàn bộ bản đồ từ trên cao."""
         cam.position = Vec3(env.world.width / 2, 0, -env.world.height / 2)
         cam.rotation_x = 55
         cam.rotation_y = 0
@@ -446,6 +463,10 @@ def main():
     state = {
         "obs": None,
         "info": {},
+        "reward_terms": {},
+        "replay_reward_terms": None,
+        "replay_reward_estimated": False,
+        "replay_step_reward": 0.0,
         "total_reward": 0.0,
         "status": "Running",
         "speed_idx": 0,
@@ -475,6 +496,7 @@ def main():
     }
 
     def capture_gif_frame():
+        """Chụp framebuffer 3D và thêm frame đã thu nhỏ vào bộ đệm GIF."""
         from PIL import Image
         from panda3d.core import Filename, PNMImage
 
@@ -495,6 +517,7 @@ def main():
         gif_state["frames"].append(frame)
 
     def save_gif():
+        """Ghi các frame đã chụp thành GIF tại đường dẫn được yêu cầu."""
         from PIL import Image
 
         frames = pad_gif_frames(gif_state["frames"], args.gif_pad_frames)
@@ -542,11 +565,13 @@ def main():
             decoy_entities.append(d_ent)
 
     def do_reset(status="Running", seed=None):
+        """Reset episode và đồng bộ pose, decoy, recorder với viewer."""
         try:
             state["obs"], state["info"] = env.reset(seed=seed)
         except TypeError:  # env.reset không nhận seed
             state["obs"], state["info"] = env.reset()
         state["total_reward"] = 0.0
+        state["reward_terms"] = {}
         state["collisions"] = 0
         state["parked"] = False
         state["status"] = status
@@ -566,9 +591,11 @@ def main():
                  lock_layout=args.lock_layout, rep=None)
 
     def apply_lock():
+        """Giữ nguyên layout decoy khi tùy chọn khóa layout đang bật."""
         env.decoy_success_target = 10**9 if state["lock_layout"] else orig_success_target
 
     def jump_layout(n):
+        """Chọn layout decoy theo chỉ số rồi reset môi trường."""
         n = max(1, int(n))
         if getattr(env, "fixed_layout", False):
             print("[view] fixed_layout=True nên không đổi layout được")
@@ -604,6 +631,7 @@ def main():
               f"deterministic={state['deterministic']}")
 
     def load_ckpt(i):
+        """Nạp checkpoint tương thích và reset env để so sánh cùng điều kiện."""
         nonlocal model
         if live_trainer is not None:
             return
@@ -638,6 +666,7 @@ def main():
         env.world.decoy_slots = ids
 
     def rep_load(i):
+        """Nạp trạng thái đầu episode được ghi để phát lại chính xác."""
         rep = state["rep"]
         rep["i"] = i % len(rep["eps"])
         rep["k"] = 0
@@ -657,13 +686,55 @@ def main():
                 state["replay_start_position_id"] = int(closest_start["id"])
         state["info"] = {"target_slot": env.target_index}
         state["total_reward"] = 0.0
+        state["reward_terms"] = {}
+        state["replay_reward_terms"] = None
+        state["replay_reward_estimated"] = False
+        state["replay_step_reward"] = 0.0
         state["parked"] = False
         state["status"] = "Replay"
         state["hold"] = 0
         sync_decoys()
         snap_pose()
 
+    def replay_step_reward_terms(episode, reward_index):
+        """Lấy breakdown đã lưu hoặc tính lại success bonus cho episode cũ."""
+        recorded_terms = episode.get("reward_terms") or []
+        if reward_index < len(recorded_terms) and recorded_terms[reward_index]:
+            return recorded_terms[reward_index], False
+
+        if (
+            episode.get("result") != "success"
+            or reward_index != len(episode.get("rewards", [])) - 1
+        ):
+            return None, False
+
+        pose = episode["poses"][reward_index + 1]
+        slot = env.world.slots[int(episode.get("target_slot", 0))]
+        dist = math.hypot(slot.cx - float(pose[0]), slot.cy - float(pose[1]))
+        if env.symmetric_heading:
+            dtheta = abs(
+                ((float(pose[2]) - slot.theta + math.pi / 2) % math.pi)
+                - math.pi / 2
+            )
+        else:
+            dtheta = abs(
+                ((float(pose[2]) - slot.theta + math.pi) % (2 * math.pi))
+                - math.pi
+            )
+        precision = 0.5 * (1.0 - dist / env.success_dist) + 0.5 * (
+            1.0 - dtheta / env.success_theta
+        )
+        precision = max(0.0, min(1.0, precision))
+        return {
+            "shaping": 0.0,
+            "step": 0.0,
+            "collision": 0.0,
+            "success": env.success_base + env.success_bonus * precision,
+            "timeout": 0.0,
+        }, True
+
     def replay_tick():
+        """Tiến replay theo tốc độ hiện tại và áp dụng pose/reward đã ghi."""
         rep = state["rep"]
         ep = rep["eps"][rep["i"]]
         poses = ep["poses"]
@@ -681,7 +752,45 @@ def main():
             state["acc"] -= 1.0
             m += 1
             rep["k"] += 1
-            state["total_reward"] += ep["rewards"][rep["k"] - 1]
+            reward_index = rep["k"] - 1
+            step_reward = float(ep["rewards"][reward_index])
+            state["total_reward"] += step_reward
+            reward_terms, estimated = replay_step_reward_terms(ep, reward_index)
+            state["replay_reward_terms"] = reward_terms
+            state["replay_reward_estimated"] = estimated
+            state["replay_step_reward"] = step_reward
+            if reward_terms is None:
+                print(
+                    "[replay-reward]"
+                    f" episode={ep.get('episode', rep['i'] + 1)}"
+                    f" step={rep['k']} total={step_reward:+.3f}"
+                    " | breakdown=not-recorded",
+                    flush=True,
+                )
+            elif estimated:
+                print(
+                    "[replay-reward]"
+                    f" episode={ep.get('episode', rep['i'] + 1)}"
+                    f" step={rep['k']}"
+                    f" | success~{float(reward_terms['success']):+.3f}"
+                    f" | total={step_reward:+.3f}"
+                    " | other components not recorded",
+                    flush=True,
+                )
+            else:
+                print(
+                    "[replay-reward]"
+                    f" episode={ep.get('episode', rep['i'] + 1)}"
+                    f" step={rep['k']}"
+                    f" | shaping={float(reward_terms.get('shaping', 0.0)):+.3f}"
+                    f" step={float(reward_terms.get('step', 0.0)):+.3f}"
+                    f" collision={float(reward_terms.get('collision', 0.0)):+.3f}"
+                    f" success={float(reward_terms.get('success', 0.0)):+.3f}"
+                    f" timeout={float(reward_terms.get('timeout', 0.0)):+.3f}"
+                    f" | total={step_reward:+.3f}"
+                    + (" | success bonus reconstructed from current config" if estimated else ""),
+                    flush=True,
+                )
             state["prev_pose"] = state["cur_pose"]
             state["cur_pose"] = tuple(poses[rep["k"]][:3])
         env.car.commit(tuple(poses[rep["k"]]))
@@ -700,6 +809,7 @@ def main():
     Text(parent=menu, text="Chon env de xem", origin=(0, 0), y=0.3, scale=2, color=color.black)
 
     def pick_env(k):
+        """Chọn môi trường trong menu và đóng menu chọn env."""
         switch_env(k)
         menu.enabled = False
         state["menu"] = False
@@ -732,6 +842,7 @@ def main():
             state["menu"] = True
 
     def input(key):
+        """Xử lý phím điều khiển viewer, replay, tốc độ và checkpoint."""
         if state["rep"] is not None and key in ("n", "b", "r", "[", "]", "l", "tab",
                                                 *[str(i) for i in range(1, 10)]):
             if key == "n":
@@ -777,6 +888,7 @@ def main():
             state["deterministic"] = not state["deterministic"]
 
     def finish_episode(info):
+        """Cập nhật trạng thái HUD và giữ frame cuối trước khi reset."""
         state["episodes"] += 1
         state["parked"] = bool(info.get("is_success", info.get("success", False)))
         if state["parked"]:
@@ -794,6 +906,7 @@ def main():
             gif_state["terminal"] = True
 
     def update():
+        """Vòng cập nhật mỗi frame: nhận model mới, step env/replay và render."""
         if gif_state["finalize"]:
             capture_gif_frame()
             save_gif()
@@ -844,10 +957,17 @@ def main():
                     recorder.step(env, int(action), reward, terminated, truncated, info)
                 state["obs"] = obs
                 state["info"] = info
+                state["reward_terms"] = info.get("reward_terms", {})
                 state["total_reward"] += reward
                 state["collisions"] += int(bool(info.get("is_collision")))
                 state["prev_pose"] = state["cur_pose"]
                 state["cur_pose"] = (env.car.x, env.car.y, env.car.theta)
+                reward_log.log(
+                    state["env_id"],
+                    int(getattr(env, "episode_index", 0)),
+                    reward,
+                    info,
+                )
 
                 if terminated or truncated:
                     finish_episode(info)
@@ -912,6 +1032,14 @@ def main():
 
         mode_str = "Det" if state["deterministic"] else "Stoch"
         hold_str = " (holding)" if state["hold"] > 0 else ""
+        last_terms = state["reward_terms"]
+        reward_detail = (
+            f"Last: shaping={float(last_terms.get('shaping', 0.0)):+.3f}"
+            f" step={float(last_terms.get('step', 0.0)):+.3f}"
+            f" collision={float(last_terms.get('collision', 0.0)):+.3f}"
+            f" success={float(last_terms.get('success', 0.0)):+.3f}"
+            f" timeout={float(last_terms.get('timeout', 0.0)):+.3f}"
+        )
         if args.train_live:
             hud_text.text = (
                 f"Training: {state['training_step']:,}/{args.timesteps:,} steps"
@@ -920,7 +1048,8 @@ def main():
                 f"Episode: {state['episodes']} | Parked: {state['successes']}"
                 f" | Collisions: {state['collisions']}"
                 f" | Start cell: {env.start_position_id}/9\n"
-                f"Reward: {state['total_reward']:.2f} | Status: {state['status']}{hold_str}"
+                f"Reward: {state['total_reward']:.2f} | {reward_detail}\n"
+                f"Status: {state['status']}{hold_str}"
                 f" | Mode: {mode_str}\n"
                 f"Speed: x{SPEED_STEPS[state['speed_idx']]}"
                 " | [SPACE] Pause [Arrows] Speed [M] Det/Stoch [C] Follow Cam"
@@ -949,11 +1078,30 @@ def main():
         elif state["rep"] is not None:
             rep = state["rep"]
             ep = rep["eps"][rep["i"]]
+            replay_terms = state["replay_reward_terms"]
+            if replay_terms is None:
+                replay_reward_detail = "Last RW breakdown: not saved in this recording"
+            elif state["replay_reward_estimated"]:
+                replay_reward_detail = (
+                    "Last RW: success bonus~"
+                    f"{float(replay_terms.get('success', 0.0)):+.2f}"
+                    f" | stored total={state['replay_step_reward']:+.2f}"
+                    " (reconstructed; other parts not saved)"
+                )
+            else:
+                replay_reward_detail = (
+                    f"Last RW: shaping={float(replay_terms.get('shaping', 0.0)):+.2f}"
+                    f" step={float(replay_terms.get('step', 0.0)):+.2f}"
+                    f" collision={float(replay_terms.get('collision', 0.0)):+.2f}"
+                    f" success={float(replay_terms.get('success', 0.0)):+.2f}"
+                    f" timeout={float(replay_terms.get('timeout', 0.0)):+.2f}"
+                )
             hud_text.text = (
                 f"TRAINING EPISODE {rep['i'] + 1} | "
                 f"{ep['result']} | return {ep['ret']:.1f} | src {ep.get('uid')}\n"
                 f"Reward so far: {state['total_reward']:.2f} | Status: {state['status']}{hold_str} | "
                 f"frame {rep['k']}/{len(ep['poses']) - 1}\n"
+                f"{replay_reward_detail}\n"
                 f"Layout: {ep.get('layout')} | Target slot: {ep.get('target_slot')} | "
                 f"Decoys: {ep.get('decoy_slots')}\n"
                 f"Speed: x{SPEED_STEPS[state['speed_idx']]}\n"
@@ -963,7 +1111,8 @@ def main():
             lay_tgt = "LOCK" if state["lock_layout"] else orig_success_target
             decoy_ids = list(getattr(env.world, "decoy_slots", None) or [])
             hud_text.text = (
-                f"Reward: {state['total_reward']:.2f} | Status: {state['status']}{hold_str} | Mode: {mode_str}\n"
+                f"Reward: {state['total_reward']:.2f} | {reward_detail}\n"
+                f"Status: {state['status']}{hold_str} | Mode: {mode_str}\n"
                 f"Model: {state['model_label']} ({state['ckpt'] + 1}/{len(ckpts)}) | Env: {state['env_id'] + 1}/{n_envs}\n"
                 f"Layout: {env.layout_index} ({env.layout_successes}/{lay_tgt}) | Target slot: {target_idx} | Decoys: {decoy_ids}\n"
                 f"Start cell: {env.start_position_id}/9 | "

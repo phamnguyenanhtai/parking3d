@@ -15,7 +15,13 @@ Mô phỏng 2D bài toán xe tự đỗ, gồm 2 hướng tiếp cận:
    (spawn lại ngẫu nhiên). Ô đích được giữ nguyên và chỉ đổi sau mỗi 30 lần đỗ
    thành công tại ô đó.
 3. **In thống kê mỗi 10.000 step**: mean/std reward theo step, mean/std episode
-   return, success rate (số episode kết thúc trong cửa sổ).
+   return, success rate (số episode kết thúc trong cửa sổ). Mỗi bước cũng in
+   từng thành phần reward; khi đỗ thành công, terminal in thêm `[success]` với
+   điểm thưởng, tổng reward episode, khoảng cách và sai lệch góc. Bản ghi từng
+   bước được lưu trong `*_reward_steps.tsv` khi train hoặc `reward_steps.csv`
+   khi chạy viewer. Replay episode mới hiển thị lại breakdown đã lưu; episode
+   cũ chỉ có tổng reward, riêng success bonus được ước tính từ pose và config
+   đang chạy, các thành phần cũ không được lưu sẽ được ghi rõ.
 4. **Huấn luyện liên tục**: mặc định train đến 5.002 episode hoàn tất, không
    dừng giữa các cột mốc. Cấu hình dùng một env và tối đa 2.000.800 timestep
    (5.002 episode × 400 bước) để episode trong log khớp với mốc GIF. `--timesteps`
@@ -110,6 +116,10 @@ scripts\run_pipeline.bat
 
 # Demo Hybrid A* + Pure Pursuit (SPACE = plan, ENTER = follow, D = decoy, R = reset)
 .venv311\Scripts\python.exe scripts\run_demo.py
+
+# Chạy 2D và 3D với cùng seed, map, model và action mode
+.venv311\Scripts\python.exe scripts\play_ppo.py --map-config configs\maps.json --map configs\maps.json --map-name VuongGoc --model models\run_fixed_slot_50000_steps\ppo_park_tiles.zip --seed 9000 --deterministic
+.venv311\Scripts\python.exe scripts\run_3d.py --map-config configs\maps.json --map configs\maps.json --map-name VuongGoc --model models\run_fixed_slot_50000_steps\ppo_park_tiles.zip --seed 9000 --deterministic
 
 # Sinh lại map JSON
 .venv311\Scripts\python.exe scripts\make_map.py

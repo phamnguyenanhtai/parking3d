@@ -12,6 +12,7 @@ from mapark.rl_env import ParkingEnv
 
 
 def resolve_exact_ppo_rollout(total_timesteps, n_envs, requested_n_steps, requested_batch_size):
+    """Điều chỉnh rollout và batch để chia hết, giúp dừng đúng timestep yêu cầu."""
     if total_timesteps < 2 or n_envs < 1:
         raise ValueError("PPO training requires at least two timesteps and one environment")
     if total_timesteps % n_envs:
@@ -34,6 +35,8 @@ def resolve_exact_ppo_rollout(total_timesteps, n_envs, requested_n_steps, reques
 
 
 class LivePPOTrainer:
+    """Huấn luyện PPO nền và đồng bộ policy mới cho viewer đang chạy."""
+
     def __init__(
         self,
         config,
@@ -43,6 +46,7 @@ class LivePPOTrainer:
         log_every=10_000,
         checkpoint_every=10_000,
     ):
+        """Tạo learner, viewer và môi trường với cùng cấu hình PPO."""
         self.config = config
         self.model_path = Path(model_path)
         self.total_timesteps = int(total_timesteps)
@@ -83,6 +87,7 @@ class LivePPOTrainer:
         self._stats = RewardStatsCallback(log_every=log_every)
 
     def start(self):
+        """Khởi chạy vòng huấn luyện trong thread nền."""
         if self._thread is not None:
             raise RuntimeError("Live PPO training has already been started")
         self.model_path.parent.mkdir(parents=True, exist_ok=True)
@@ -90,6 +95,7 @@ class LivePPOTrainer:
         self._thread.start()
 
     def poll(self):
+        """Nhận trạng thái mới nhất và cập nhật policy mà viewer sử dụng."""
         latest = None
         while True:
             try:
@@ -103,6 +109,7 @@ class LivePPOTrainer:
         return {key: value for key, value in latest.items() if key != "parameters"}
 
     def close(self):
+        """Yêu cầu dừng learner và chờ thread đóng môi trường."""
         self._stop.set()
         if self._thread is not None:
             self._thread.join()
@@ -110,6 +117,7 @@ class LivePPOTrainer:
             self.env.close()
 
     def _publish(self, status, error=None):
+        """Đẩy trạng thái, timestep và bản sao trọng số mới sang viewer."""
         update = {
             "step": int(self.learner.num_timesteps),
             "status": status,
@@ -125,6 +133,7 @@ class LivePPOTrainer:
                 continue
 
     def _train(self):
+        """Chạy các rollout PPO, lưu checkpoint và lưu model cuối khi hoàn tất."""
         base_ent_coef = float(self.config.get("ppo", {}).get("ent_coef", 0.01))
         try:
             self._publish("training")

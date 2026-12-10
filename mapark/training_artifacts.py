@@ -16,6 +16,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 def pad_gif_frames(frames, target_frame_count):
+    """Lặp khung hình cuối để GIF có đúng số frame mong muốn."""
     target_frame_count = int(target_frame_count)
     if target_frame_count < 0:
         raise ValueError("target_frame_count must not be negative")
@@ -45,6 +46,7 @@ def pad_gif_frames(frames, target_frame_count):
 
 
 def _pygame_modules():
+    """Khởi tạo Pygame ở chế độ headless và nạp PIL để xuất GIF."""
     import os
 
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -56,6 +58,7 @@ def _pygame_modules():
 
 
 def _frame(env, pygame, font, lines):
+    """Vẽ một khung 2D kèm các dòng HUD dùng cho GIF so sánh."""
     from mapark.sensors import sense_all
     from render2d.app import draw_world
 
@@ -75,6 +78,7 @@ def _frame(env, pygame, font, lines):
 
 
 def _to_image(surface, pygame, image_module):
+    """Chuyển surface Pygame thành ảnh PIL và giới hạn kích thước cạnh."""
     image = image_module.frombytes(
         "RGB", surface.get_size(), pygame.image.tostring(surface, "RGB")
     )
@@ -86,6 +90,7 @@ def _to_image(surface, pygame, image_module):
 
 
 def _save_gif(frames, path):
+    """Lưu danh sách ảnh thành GIF động."""
     if not frames:
         raise ValueError("Cannot write an animated GIF without frames")
     path = Path(path)
@@ -111,6 +116,7 @@ def render_reward_comparison(
     capture_every=2,
     labels=None,
 ):
+    """Tạo GIF so sánh hành vi của hai model với hai cấu hình reward."""
     from mapark.rl_env import ParkingEnv
 
     capture_every = max(1, int(capture_every))
@@ -142,6 +148,7 @@ def render_reward_comparison(
     height = max(int(env.world.height) for env in envs)
 
     def comparison_frame():
+        """Ghép hai môi trường thành một frame so sánh đặt cạnh nhau."""
         panels = []
         for label, env, state in zip(labels, envs, states):
             info = state["info"]
@@ -197,6 +204,7 @@ def export_3d_milestone_gifs(
     model_path=None,
     runs_per_episode=GIF_RUNS_PER_MILESTONE,
 ):
+    """Xuất GIF 3D cho các episode mốc đã có dữ liệu ghi lại."""
     episodes = tuple(int(episode) for episode in episodes)
     runs_per_episode = int(runs_per_episode)
     if runs_per_episode < 1:
@@ -295,7 +303,10 @@ def export_3d_milestone_gifs(
 
 
 class EpisodeMilestoneCallback(BaseCallback):
+    """Lưu checkpoint PPO khi đạt các mốc episode định trước."""
+
     def __init__(self, output_dir, episode_limit=500, initial_episodes=0):
+        """Khởi tạo bộ đếm episode và mốc checkpoint tiếp theo."""
         super().__init__()
         self.output_dir = Path(output_dir)
         self.episode_limit = max(0, int(episode_limit))
@@ -306,6 +317,7 @@ class EpisodeMilestoneCallback(BaseCallback):
         self.saved_milestones = []
 
     def _on_step(self):
+        """Cập nhật số episode và lưu model khi vừa chạm mốc."""
         dones = self.locals.get("dones", [])
         self.completed_episodes += sum(bool(done) for done in dones)
 
@@ -324,6 +336,7 @@ class EpisodeMilestoneCallback(BaseCallback):
         return not self.episode_limit or self.completed_episodes < self.episode_limit
 
     def _on_training_end(self):
+        """Báo các mốc chưa đạt nếu quá trình train dừng sớm."""
         if self.episode_limit and self.completed_episodes < self.episode_limit:
             print(
                 f"[milestone] training ended at {self.completed_episodes}/"
@@ -333,7 +346,10 @@ class EpisodeMilestoneCallback(BaseCallback):
 
 
 class StopAfterSuccessStreakCallback(BaseCallback):
+    """Dừng train khi policy đạt đủ episode thành công liên tiếp."""
+
     def __init__(self, streak_length, initial_episodes=0):
+        """Thiết lập số episode thành công liên tiếp để dừng train."""
         super().__init__()
         self.streak_length = int(streak_length)
         if self.streak_length < 1:
@@ -342,6 +358,7 @@ class StopAfterSuccessStreakCallback(BaseCallback):
         self.success_streak = 0
 
     def _on_step(self):
+        """Theo dõi episode kết thúc và dừng khi đủ chuỗi thành công."""
         dones = self.locals.get("dones", [])
         infos = self.locals.get("infos", [])
         for done, info in zip(dones, infos):

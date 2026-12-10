@@ -13,6 +13,7 @@ from mapark.tile_map import build_runtime_config
 
 
 def evaluate_policy(model, env, episode_count, seed):
+    """Chạy các episode tất định và tổng hợp success, va chạm, return."""
     if episode_count < 1:
         raise ValueError("episode_count must be at least one")
 
@@ -74,11 +75,13 @@ def evaluate_policy(model, env, episode_count, seed):
 
 
 def resolve_path(path):
+    """Giải quyết đường dẫn tương đối theo thư mục gốc project."""
     candidate = Path(path)
     return candidate if candidate.is_absolute() else ROOT / candidate
 
 
 def main():
+    """Nạp model/cấu hình, chạy đánh giá và ghi report JSON."""
     parser = argparse.ArgumentParser(
         description="Evaluate a trained PPO model without opening a viewer"
     )

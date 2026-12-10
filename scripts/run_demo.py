@@ -11,6 +11,7 @@ from render2d.app import run
 
 
 def main():
+    """Nạp map cấu hình rồi mở demo lái tay/Hybrid A* bằng Pygame."""
     parser = argparse.ArgumentParser(description="Hybrid A* + Pure Pursuit demo")
     parser.add_argument(
         "--map-config",

@@ -16,6 +16,7 @@ from mapark.training_artifacts import render_reward_comparison
 
 
 def train_scenario(config, output_path, timesteps, seed):
+    """Huấn luyện và lưu một PPO model với cấu hình reward được chỉ định."""
     ppo_cfg = config["ppo"]
     env = make_vec_env(
         lambda: ParkingEnv(config),
@@ -47,6 +48,7 @@ def train_scenario(config, output_path, timesteps, seed):
 
 
 def main():
+    """Huấn luyện hai cấu hình reward và tạo GIF so sánh."""
     parser = argparse.ArgumentParser(
         description="Train and compare PPO with/without step and motion penalties"
     )

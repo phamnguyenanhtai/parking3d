@@ -3,7 +3,10 @@ from Unimportant.geometry import obb_intersect
 
 
 class World:
+    """Chứa xe, vật cản, ô đỗ và các truy vấn va chạm của bản đồ."""
+
     def __init__(self, width, height):
+        """Tạo thế giới mô phỏng có kích thước theo pixel."""
         self.width = float(width)
         self.height = float(height)
         self.car = None
@@ -33,16 +36,19 @@ class World:
     # Thêm vật cản
     # ------------------------------------------------------------------
     def add_obstacle(self, obb, kind="obstacle"):
+        """Thêm vật cản cố định và lưu nhãn để phân loại va chạm."""
         obb.kind = kind
         self.obstacle_kinds[id(obb)] = kind
         self.static_obstacles.append(obb)
         self.obstacles.append(obb)
 
     def add_wall(self, obb, kind="wall"):
+        """Thêm tường vào danh sách tường và danh sách vật cản."""
         self.walls.append(obb)
         self.add_obstacle(obb, kind)
 
     def add_slot(self, obb):
+        """Đăng ký một ô đỗ xe."""
         self.slots.append(obb)
 
     def set_decoys(self, decoys):
@@ -58,6 +64,7 @@ class World:
     # Truy vấn
     # ------------------------------------------------------------------
     def kind_of(self, obb):
+        """Trả nhãn loại vật cản gắn với OBB."""
         return getattr(obb, "kind", self.obstacle_kinds.get(id(obb), "obstacle"))
 
     def free_slot_indices(self):
@@ -89,9 +96,11 @@ class World:
         return hits
 
     def car_collides(self, obb):
+        """Cho biết OBB xe có va chạm tường, vật cản hoặc biên bản đồ không."""
         return bool(self.collisions(obb))
 
     def step(self, dt, throttle, steer_input):
+        """Mô phỏng một bước; hoàn tác pose nếu xe va chạm."""
         car = self.car
         old = (car.x, car.y, car.theta, car.v, car.steer)
         car.commit(car.propose(dt, throttle, steer_input))

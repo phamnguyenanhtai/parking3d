@@ -13,6 +13,7 @@ from mapark.training_artifacts import (
 
 
 def main():
+    """Chọn episode mốc và gọi exporter tạo GIF 3D từ bản ghi train."""
     parser = argparse.ArgumentParser(
         description="Export selected recorded training episodes as 3D GIFs"
     )

@@ -16,6 +16,7 @@ DIRECTIONS_EGO = {
 
 
 def cast_ray(world, origin, direction, max_range):
+    """Bắn một tia cảm biến và trả khoảng cách, điểm cuối cùng, loại va chạm."""
     d = vec_norm(direction)
     best_t = max_range
     kind = "clear"

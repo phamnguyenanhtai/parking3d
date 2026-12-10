@@ -27,6 +27,7 @@ SENSOR_COLORS = {
 
 
 def draw_obb(surface, obb, color, fill=None, width=2):
+    """Vẽ OBB lên bề mặt Pygame bằng màu viền và màu tô tùy chọn."""
     pts = obb.corners()
     if fill is not None:
         pygame.draw.polygon(surface, fill, pts)
@@ -34,11 +35,13 @@ def draw_obb(surface, obb, color, fill=None, width=2):
 
 
 def _free_slots(world):
+    """Lấy các slot chưa bị xe decoy chiếm."""
     occupied = set(getattr(world, "decoy_slots", []))
     return [i for i in range(len(world.slots)) if i not in occupied]
 
 
 def _pick_target(world):
+    """Chọn ngẫu nhiên một slot trống làm đích hiển thị."""
     free = _free_slots(world)
     return random.choice(free) if free else 0
 
@@ -93,6 +96,7 @@ def _draw_tiles(surface, world):
 
 
 def draw_world(surface, world):
+    """Vẽ bản đồ, slot, vật cản, cảm biến, đường đi và xe lên surface."""
     surface.fill(WHITE)
 
     tiled = bool(
@@ -162,6 +166,7 @@ def draw_world(surface, world):
 
 
 def run(world):
+    """Chạy vòng lặp demo Pygame cho lái tay và bám đường Hybrid A*."""
     pygame.init()
     screen = pygame.display.set_mode((int(world.width), int(world.height)))
     pygame.display.set_caption(

@@ -37,6 +37,7 @@ class ParkingEnv(gym.Env):
     OBS_DIM = 15
 
     def __init__(self, config, max_steps=400, dt=0.15):
+        """Tạo môi trường Gymnasium từ cấu hình map, xe, reward và PPO."""
         super().__init__()
         self.config = config
         self.train_cfg = dict(config.get("training", {}))
@@ -195,6 +196,7 @@ class ParkingEnv(gym.Env):
     # Dựng world (config kiểu cũ)
     # ------------------------------------------------------------------
     def _build_world(self):
+        """Dựng thế giới từ cấu hình YAML kiểu cũ gồm xe, vật cản và slot."""
         w = self.config["world"]
         world = World(w["width"], w["height"])
         c = self.config["car"]
@@ -224,6 +226,7 @@ class ParkingEnv(gym.Env):
         return ((self.car.theta - slot.theta + math.pi) % (2 * math.pi)) - math.pi
 
     def _potential(self, dist, dth_abs):
+        """Tính potential khoảng cách/hướng dùng để tạo reward shaping."""
         d_term = min(dist / self._d_ref, 2.0)
         near = max(0.0, 1.0 - dist / self.angle_radius)
         return -(self.k_d * d_term + self.k_a * near * dth_abs / self._dth_max)
@@ -300,6 +303,7 @@ class ParkingEnv(gym.Env):
             self._pending_decoy_spawn = True
 
     def _layout_rng(self):
+        """Tạo RNG tái lập cho layout decoy khi có seed cố định."""
         if self.decoy_seed:
             return random.Random(self.decoy_seed * 1_000_003 + self.layout_index)
         return random.Random(int(self.np_random.integers(0, 2**31 - 1)))
@@ -336,6 +340,7 @@ class ParkingEnv(gym.Env):
         self.decoy_spawned = True
 
     def _pick_target_slot(self):
+        """Chọn slot đích trong các slot trống, tránh lặp đích trước nếu có thể."""
         if not self.random_target_slot:
             if 0 not in self.decoy_slots:
                 return 0
@@ -351,11 +356,13 @@ class ParkingEnv(gym.Env):
         return int(free[int(self.np_random.integers(len(free)))])
 
     def _lock_target_slot(self):
+        """Giữ slot đích hiện tại hoặc chọn slot mới nếu đích đã bị decoy chiếm."""
         if self._locked_target_index is None or self._locked_target_index in self.decoy_slots:
             self._locked_target_index = self._pick_target_slot()
         return self._locked_target_index
 
     def _on_success(self, info):
+        """Cập nhật bộ đếm thành công và đánh dấu các lần đổi layout/đích."""
         self.total_successes += 1
         self.layout_successes += 1
         self.target_successes += 1
@@ -387,6 +394,7 @@ class ParkingEnv(gym.Env):
     # Quan sát
     # ------------------------------------------------------------------
     def _get_obs(self):
+        """Tạo vector quan sát 15 chiều đã chuẩn hóa cho policy PPO."""
         car = self.car
         sensors = sense_all(self.world, car, max_range=self.sensor_range)
 
@@ -425,6 +433,7 @@ class ParkingEnv(gym.Env):
     # Reset
     # ------------------------------------------------------------------
     def _select_start_position(self):
+        """Chọn vị trí xuất phát trong curriculum, tránh lặp vị trí liên tiếp."""
         if not self.start_positions or self._fixed_cfg.get("start_pose") is not None:
             self._selected_start_position = None
             self.start_position_id = None
@@ -441,6 +450,7 @@ class ParkingEnv(gym.Env):
         self.start_position_id = int(self._selected_start_position["id"])
 
     def _draw_car_pose(self):
+        """Đặt xe ở pose xuất phát, thử jitter ngẫu nhiên mà không đè vật cản."""
         fixed_pose = self._fixed_cfg.get("start_pose")
         if fixed_pose is not None:
             base_x, base_y, base_theta = fixed_pose
@@ -464,6 +474,7 @@ class ParkingEnv(gym.Env):
         self.car.commit((base_x, base_y, base_theta, 0.0, 0.0))
 
     def reset(self, *, seed=None, options=None):
+        """Khởi tạo episode: chọn layout/đích/start và trả quan sát ban đầu."""
         super().reset(seed=seed)
         self.episode_index += 1
 
@@ -522,6 +533,7 @@ class ParkingEnv(gym.Env):
     # Step
     # ------------------------------------------------------------------
     def step(self, action):
+        """Thực hiện action và trả quan sát mới, reward, cờ kết thúc cùng info."""
         action = int(action)
         throttle_dir, steer_level = self._actions[action]
         old = (self.car.x, self.car.y, self.car.theta, self.car.v, self.car.steer)
@@ -547,18 +559,19 @@ class ParkingEnv(gym.Env):
         dist = math.hypot(slot.cx - self.car.x, slot.cy - self.car.y)
         dth = abs(self._heading_error(slot))
 
-        # --- Shaping: Phi(s') - Phi(s), tổng cả episode <= k_d + k_a ---
+        # Shaping: cộng điểm khi xe tiến gần/đúng hướng ô đỗ, trừ điểm khi đi xa hoặc lệch hướng.
         phi = self._potential(dist, dth)
-        r_shaping = phi - self.prev_phi
+        r_shaping = phi - self.prev_phi  # REWARD: cộng/trừ shaping theo thay đổi khoảng cách và hướng.
         self.prev_phi = phi
 
         in_zone = (not collided) and dist < self.success_dist and dth < self.success_theta
 
-        # Phạt đứng yên ngoài vùng đỗ để ép agent phải di chuyển tìm đường
-        step_cost = self.step_penalty
+        # Mỗi bước bị trừ step_penalty; nếu chọn dừng ngoài vùng đỗ thì trừ thêm idle_penalty.
+        step_cost = self.step_penalty  # REWARD TRỪ: điểm phạt áp dụng cho mỗi bước.
         if action == self.stop_action and not in_zone:
-            step_cost += self.idle_penalty
+            step_cost += self.idle_penalty  # REWARD TRỪ THÊM: đứng yên khi chưa vào vùng đỗ.
 
+        # Khởi tạo các khoản reward; khoản nào không xảy ra trong bước này giữ bằng 0.
         terms = {
             "shaping": r_shaping,
             "step": step_cost,
@@ -588,12 +601,12 @@ class ParkingEnv(gym.Env):
             "dtheta_deg": math.degrees(dth),
         }
 
-        # --- Va chạm: phạt và giữ episode, xe đã được khôi phục về pose an toàn ---
+        # Va chạm: trừ mức phạt nặng nhất trong các loại va chạm; không cộng dồn nhiều loại.
         if collided:
             kinds = sorted({h["kind"] for h in hits})
             penalties = [self.collision_rewards.get(k, self.collision_reward) for k in kinds]
             total = min(min(penalties), self.collision_floor)
-            terms["collision"] = total
+            terms["collision"] = total  # REWARD TRỪ: phạt va chạm; lấy mức nặng nhất, không cộng dồn.
             info["is_collision"] = True
             info["collision_kinds"] = kinds
             info["collision_reward"] = total
@@ -608,11 +621,12 @@ class ParkingEnv(gym.Env):
             parked = in_zone
 
         if parked:
+            # Thưởng nền cộng thưởng độ chính xác: đỗ càng gần tâm và càng đúng hướng thì thưởng càng cao.
             precision = 0.5 * (1.0 - dist / self.success_dist) + 0.5 * (
                 1.0 - dth / self.success_theta
             )
             precision = max(0.0, min(1.0, precision))
-            terms["success"] = self.success_base + self.success_bonus * precision
+            terms["success"] = self.success_base + self.success_bonus * precision  # REWARD CỘNG: thưởng đỗ thành công, đỗ càng chuẩn điểm càng cao.
             terminated = True
             info["is_success"] = True
             self._on_success(info)
@@ -621,8 +635,10 @@ class ParkingEnv(gym.Env):
         if self.step_count >= self.max_steps:
             truncated = True
             if not terminated:
-                terms["timeout"] = self.timeout_penalty
+                # Chỉ trừ timeout_penalty nếu hết bước mà chưa đỗ thành công.
+                terms["timeout"] = self.timeout_penalty  # REWARD TRỪ: hết bước mà chưa đỗ thành công.
 
-        reward = sum(terms.values())
+        # Reward của bước hiện tại = tổng shaping + step + collision + success + timeout.
+        reward = sum(terms.values())  # REWARD TỔNG: cộng tất cả khoản cộng/trừ của bước hiện tại.
         info["reward_terms"] = terms
         return self._get_obs(), float(reward), terminated, truncated, info

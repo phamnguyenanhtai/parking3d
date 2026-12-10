@@ -44,6 +44,7 @@ def load_map(path):
 
 
 def validate_map(spec):
+    """Kiểm tra các trường bắt buộc và kích thước lưới trước khi dựng bản đồ."""
     for key in ("grid", "car", "slots"):
         if key not in spec:
             raise ValueError(f"Map JSON thiếu khoá '{key}'")

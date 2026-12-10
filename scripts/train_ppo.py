@@ -24,6 +24,7 @@ from mapark.training_artifacts import (
 
 
 def resolve(path):
+    """Giải quyết đường dẫn tương đối theo gốc của dự án."""
     p = Path(path)
     return p if p.is_absolute() else (ROOT / p)
 
@@ -33,6 +34,7 @@ class LayoutLogger(BaseCallback):
     tốn bao nhiêu episode và đỗ thành công bao nhiêu lần. Ghi ra file JSONL (mỗi dòng một layout)."""
 
     def __init__(self, path, append=False):
+        """Khởi tạo callback ghi thống kê layout theo từng môi trường."""
         super().__init__()
         self.path = Path(path)
         self.append = append
@@ -40,10 +42,12 @@ class LayoutLogger(BaseCallback):
         self.f = None
 
     def _on_training_start(self):
+        """Mở file log layout mới hoặc nối tiếp file cũ khi resume."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.f = open(self.path, "a" if self.append else "w", encoding="utf-8")
 
     def _close_layout(self, i):
+        """Ghi và đóng bản ghi layout hiện tại của một môi trường."""
         rec = self.cur.pop(i, None)
         if rec is not None and self.f is not None:
             rec["t_end"] = int(self.num_timesteps)
@@ -51,6 +55,7 @@ class LayoutLogger(BaseCallback):
             self.f.flush()
 
     def _on_step(self):
+        """Theo dõi layout, số episode và số lần đỗ thành công theo env."""
         infos = self.locals.get("infos", [])
         dones = self.locals.get("dones", [])
         for i, info in enumerate(infos):
@@ -74,6 +79,7 @@ class LayoutLogger(BaseCallback):
         return True
 
     def _on_training_end(self):
+        """Ghi nốt layout đang mở và đóng file log."""
         for i in list(self.cur):
             self._close_layout(i)
         if self.f is not None:
@@ -84,14 +90,17 @@ class StopAtTimestepsCallback(BaseCallback):
     """Stop rollout collection at an exact absolute timestep count."""
 
     def __init__(self, target_timesteps):
+        """Đặt giới hạn timestep tuyệt đối cho callback dừng train."""
         super().__init__()
         self.target_timesteps = int(target_timesteps)
 
     def _on_step(self):
+        """Tiếp tục rollout cho tới khi đạt timestep đích."""
         return self.num_timesteps < self.target_timesteps
 
 
 def main():
+    """Đọc cấu hình, tạo/resume PPO, chạy huấn luyện và lưu model/checkpoint."""
     parser = argparse.ArgumentParser(description="Train PPO for ParkSim2D")
     parser.add_argument(
         "--map-config",
@@ -193,13 +202,16 @@ def main():
                 "--resume-model and --model-out must use the same run directory"
             )
         recorded_episodes = load_episodes(out.parent / "episodes")
-        if not recorded_episodes:
-            raise ValueError(
-                f"No recorded episodes found to resume in {out.parent / 'episodes'}"
+        if recorded_episodes:
+            initial_episodes = max(
+                int(record.get("episode", 0)) for record in recorded_episodes
             )
-        initial_episodes = max(
-            int(record.get("episode", 0)) for record in recorded_episodes
-        )
+        else:
+            print(
+                f"[resume] no episode recordings found in {out.parent / 'episodes'}; "
+                "episode counter will start at 0",
+                flush=True,
+            )
         if args.episodes and args.episodes <= initial_episodes:
             raise ValueError(
                 f"--episodes must be greater than the {initial_episodes} "

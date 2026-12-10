@@ -358,8 +358,8 @@ class ParkingEnv(gym.Env):
         )
 
         # Reward shaping
-        reward = -0.02                                    # step penalty
-        reward += 0.05 * (self.prev_dist - dist)          # progress
+        reward = -0.02                                    # REWARD TRỪ: phạt mỗi bước.
+        reward += 0.05 * (self.prev_dist - dist)          # REWARD CỘNG/TRỪ: tiến gần thì cộng, đi xa thì trừ.
         self.prev_dist = dist
 
         terminated = False
@@ -376,12 +376,12 @@ class ParkingEnv(gym.Env):
         }
 
         if collided:
-            reward -= 10.0
+            reward -= 10.0                                # REWARD TRỪ: phạt khi va chạm.
             terminated = True
             info["is_collision"] = True
 
         if dist < self.success_dist and dtheta < self.success_theta and not collided:
-            reward += 200.0
+            reward += 200.0                               # REWARD CỘNG: thưởng đỗ thành công (bản backup cũ).
             terminated = True
             info["is_success"] = True
             self._on_success(info)

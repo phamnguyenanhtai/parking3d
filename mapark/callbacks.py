@@ -13,7 +13,10 @@ from stable_baselines3.common.callbacks import BaseCallback
 
 
 class RewardStatsCallback(BaseCallback):
+    """Gom reward, tỷ lệ thành công và va chạm để in/ghi thống kê huấn luyện."""
+
     def __init__(self, log_every=10_000, log_path=None, verbose=1):
+        """Thiết lập chu kỳ báo cáo và đường dẫn file metrics tùy chọn."""
         super().__init__(verbose)
         self.log_every = max(1, int(log_every))
         self.log_path = log_path
@@ -29,8 +32,13 @@ class RewardStatsCallback(BaseCallback):
         self._ep_collided = 0
         self._ep_count = 0
         self._episode_collision_flags = {}
+        self._episode_step_counts = {}
+        self._episode_cumulative = {}
+        self._step_detail_file = None
+        self._step_detail_writer = None
 
     def _on_training_start(self):
+        """Mở file metrics và ghi header khi bắt đầu train."""
         if self.log_path is not None:
             from pathlib import Path
 
@@ -45,7 +53,18 @@ class RewardStatsCallback(BaseCallback):
                 )
                 self._log_file.flush()
 
+            detail_path = path.with_name(path.stem + "_reward_steps.tsv")
+            self._step_detail_file = detail_path.open("a", encoding="utf-8")
+            if detail_path.stat().st_size == 0:
+                self._step_detail_file.write(
+                    "timesteps\tenv\tepisode_step\tep_return_so_far\t"
+                    "shaping\tstep_penalty\tcollision\tsuccess\ttimeout\t"
+                    "reward_total\tdist\tdtheta_deg\tcollision_kinds\n"
+                )
+                self._step_detail_file.flush()
+
     def _on_step(self):
+        """Thu thập reward và thông tin episode sau mỗi bước PPO."""
         rewards = np.asarray(self.locals.get("rewards", []), dtype=np.float64)
         if rewards.size:
             self._r_sum += float(rewards.sum())
@@ -53,6 +72,47 @@ class RewardStatsCallback(BaseCallback):
             self._r_n += int(rewards.size)
 
         for i, info in enumerate(self.locals.get("infos", [])):
+            episode_id = int(info.get("episode_index", i))
+            count_key = (i, episode_id)
+            episode_step = self._episode_step_counts.get(count_key, 0) + 1
+            self._episode_step_counts[count_key] = episode_step
+            cumulative = self._episode_cumulative.get(count_key, 0.0)
+            reward = float(rewards[i]) if i < rewards.size else 0.0
+            cumulative += reward
+            self._episode_cumulative[count_key] = cumulative
+            terms = info.get("reward_terms", {})
+            shaping = float(terms.get("shaping", 0.0))
+            step_penalty = float(terms.get("step", 0.0))
+            collision = float(terms.get("collision", 0.0))
+            success = float(terms.get("success", 0.0))
+            timeout = float(terms.get("timeout", 0.0))
+            kinds = ",".join(info.get("collision_kinds", []))
+
+            print(
+                "[reward]"
+                f" step={self.num_timesteps:6d}"
+                f" env={i}"
+                f" ep={episode_id} ep_step={episode_step:3d}"
+                f" | shaping={shaping:+8.3f}"
+                f" step={step_penalty:+8.3f}"
+                f" collision={collision:+8.3f}"
+                f" success={success:+8.3f}"
+                f" timeout={timeout:+8.3f}"
+                f" | total={reward:+8.3f}"
+                f" cum={cumulative:+9.3f}",
+                flush=True,
+            )
+
+            if self._step_detail_file is not None:
+                self._step_detail_file.write(
+                    f"{self.num_timesteps}\t{i}\t{episode_step}\t{cumulative:.6f}\t"
+                    f"{shaping:.6f}\t{step_penalty:.6f}\t{collision:.6f}\t"
+                    f"{success:.6f}\t{timeout:.6f}\t{reward:.6f}\t"
+                    f"{float(info.get('dist', 0.0)):.6f}\t"
+                    f"{float(info.get('dtheta_deg', 0.0)):.6f}\t{kinds}\n"
+                )
+                self._step_detail_file.flush()
+
             event = info.get("decoy_event")
             if event == "spawn":
                 print(
@@ -75,8 +135,20 @@ class RewardStatsCallback(BaseCallback):
             self._ep_count += 1
             if info.get("is_success"):
                 self._ep_success += 1
+                print(
+                    "[success]"
+                    f" step={self.num_timesteps} env={i}"
+                    f" episode={episode_id} episode_return={float(ep['r']):+.3f}"
+                    f" success_bonus={success:+.3f}"
+                    f" final_step_reward={reward:+.3f}"
+                    f" | dist={float(info.get('dist', 0.0)):.2f}"
+                    f" dtheta={float(info.get('dtheta_deg', 0.0)):.2f}deg",
+                    flush=True,
+                )
             if self._episode_collision_flags.pop(i, False):
                 self._ep_collided += 1
+            self._episode_step_counts.pop(count_key, None)
+            self._episode_cumulative.pop(count_key, None)
 
         if self.num_timesteps >= self._next_log:
             self._report()
@@ -85,6 +157,7 @@ class RewardStatsCallback(BaseCallback):
         return True
 
     def _report(self):
+        """Tính, in và lưu thống kê của cửa sổ train hiện tại."""
         if self._r_n:
             step_mean = self._r_sum / self._r_n
             var = max(0.0, self._r_sq / self._r_n - step_mean ** 2)
@@ -137,11 +210,15 @@ class RewardStatsCallback(BaseCallback):
         self._ep_count = 0
 
     def _on_training_end(self):
+        """Ghi nốt thống kê còn lại và đóng file khi train kết thúc."""
         if self._r_n or self._ep_returns:
             self._report()
         if self._log_file is not None:
             self._log_file.close()
             self._log_file = None
+        if self._step_detail_file is not None:
+            self._step_detail_file.close()
+            self._step_detail_file = None
 
 
 class TargetReturnCallback(BaseCallback):
@@ -154,6 +231,7 @@ class TargetReturnCallback(BaseCallback):
         extra_episodes=100,
         verbose=1,
     ):
+        """Cấu hình ngưỡng return, cửa sổ đo và số episode train thêm."""
         super().__init__(verbose)
         self.target_return = float(target_return)
         self.window = max(1, min(int(window), 100))  # ep_info_buffer maxlen = 100
@@ -164,6 +242,7 @@ class TargetReturnCallback(BaseCallback):
         self.best_mean = float("-inf")
 
     def _on_step(self):
+        """Dừng train sau khi đạt return mục tiêu và hoàn thành episode bổ sung."""
         for info in self.locals.get("infos", []):
             if "episode" in info:
                 self.episodes_seen += 1

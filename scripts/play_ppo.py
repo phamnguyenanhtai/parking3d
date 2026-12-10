@@ -14,16 +14,20 @@ from mapark.sensors import sense_all
 from mapark.tile_map import build_runtime_config
 from render2d.app import draw_world
 
-# Mức tăng tốc: số bước môi trường cho mỗi khung hình
-SPEED_STEPS = [1, 2, 4, 8, 16, 32]
-FPS = 30
+# Keep the same action timing as the 3D renderer:
+# two frames correspond to one environment step at x1.
+SPEED_STEPS = [1, 2, 4, 8, 16]
+FRAMES_PER_STEP = 2
+FPS = 60
+HOLD_FRAMES = 60
 
 
 def main():
+    """Tải model PPO và chạy mô phỏng Pygame để đánh giá policy."""
     parser = argparse.ArgumentParser(description="Run a trained PPO agent")
     parser.add_argument(
         "--map-config",
-        default="configs/parking_map_config.json",
+        default="configs/maps.json",
         help="Tile/object/agent config JSON",
     )
     parser.add_argument(
@@ -35,7 +39,7 @@ def main():
     parser.add_argument(
         "--model",
         default=None,
-        help="Path to model .zip (default: training.model_out)",
+        help="Path to model .zip (default: same model as 3D)",
     )
     parser.add_argument(
         "--speed",
@@ -44,16 +48,57 @@ def main():
         choices=SPEED_STEPS,
         help="Steps per frame at startup",
     )
+    parser.add_argument("--seed", type=int, default=0,
+                        help="Environment seed for repeatable reset sequences")
+    action_mode = parser.add_mutually_exclusive_group()
+    action_mode.add_argument(
+        "--stochastic",
+        dest="deterministic",
+        action="store_false",
+        help="Sample actions from the policy distribution",
+    )
+    action_mode.add_argument(
+        "--deterministic",
+        dest="deterministic",
+        action="store_true",
+        help="Always choose the most likely action",
+    )
+    parser.set_defaults(deterministic=False)
     args = parser.parse_args()
 
     cfg = build_runtime_config(args.map_config, args.map, args.map_name)
     tr = cfg["training"]
-    model_path = Path(args.model or tr.get("model_out", "models/ppo_park_tiles"))
+    model_path = Path(
+        args.model
+        or "models/run_collision_recovery_live/ppo_park_tiles.zip"
+    )
     if not model_path.is_absolute():
         model_path = ROOT / model_path
+    if not model_path.exists() and model_path.suffix != ".zip":
+        model_path = model_path.with_suffix(".zip")
+    if not model_path.exists():
+        raise FileNotFoundError(
+            f"Không tìm thấy model PPO: {model_path}\n"
+            "Chạy thêm --model models/<ten-model>.zip"
+        )
 
     env = ParkingEnv(cfg)
     model = PPO.load(str(model_path), device="cpu")
+    model_obs_dim = int(model.observation_space.shape[0])
+    env_obs_dim = int(env.observation_space.shape[0])
+    if model_obs_dim != env_obs_dim:
+        raise ValueError(
+            f"Model {model_path} expects {model_obs_dim} observations, "
+            f"but this environment produces {env_obs_dim}. "
+            "Choose a model trained with the same 15-observation/11-action environment."
+        )
+    model_action_dim = int(model.action_space.n)
+    env_action_dim = int(env.action_space.n)
+    if model_action_dim != env_action_dim:
+        raise ValueError(
+            f"Model {model_path} has {model_action_dim} actions, "
+            f"but this environment has {env_action_dim} actions."
+        )
 
     pygame.init()
     screen = pygame.display.set_mode(
@@ -61,13 +106,18 @@ def main():
     )
     pygame.display.set_caption(
         f"ParkSim2D — PPO ({model_path.name})"
-        "  [SPACE] pause  [↑/↓] speed  [N] no-render  [R] reset  [ESC] quit"
+        "  [SPACE] pause  [↑/↓] speed  [N] no-render  [R] reset"
+        "  [ESC] quit"
     )
     font = pygame.font.SysFont("consolas", 16)
     clock = pygame.time.Clock()
 
-    obs, info = env.reset()
+    try:
+        obs, info = env.reset(seed=args.seed)
+    except TypeError:
+        obs, info = env.reset()
     total_reward = 0.0
+    last_reward_terms = {}
     status = "Running"
     last_result = ""
 
@@ -76,6 +126,8 @@ def main():
     render_world = True
     episodes_done = 0
     successes = 0
+    acc = 0.0
+    hold = 0
 
     running = True
     while running:
@@ -86,10 +138,16 @@ def main():
                 if event.key == pygame.K_ESCAPE:
                     running = False
                 elif event.key == pygame.K_r:
-                    obs, info = env.reset()
+                    try:
+                        obs, info = env.reset(seed=args.seed)
+                    except TypeError:
+                        obs, info = env.reset()
                     total_reward = 0.0
+                    last_reward_terms = {}
                     status = "Reset"
                     last_result = ""
+                    acc = 0.0
+                    hold = 0
                 elif event.key == pygame.K_SPACE:
                     paused = not paused
                 elif event.key in (pygame.K_UP, pygame.K_RIGHT, pygame.K_EQUALS, pygame.K_PLUS):
@@ -99,33 +157,45 @@ def main():
                 elif event.key == pygame.K_n:
                     render_world = not render_world
 
-        steps = 0 if paused else SPEED_STEPS[speed_idx]
+        if not paused and hold == 0:
+            acc += SPEED_STEPS[speed_idx] / FRAMES_PER_STEP
 
-        ended = False
-        for _ in range(steps):
-            action, _ = model.predict(obs, deterministic=True)
-            obs, reward, terminated, truncated, info = env.step(int(action))
-            total_reward += reward
-            if terminated or truncated:
-                episodes_done += 1
-                if info.get("is_success"):
-                    successes += 1
-                    status = "PARKED"
-                elif info.get("is_collision"):
-                    status = "COLLIDED"
-                else:
-                    status = "Timeout"
-                last_result = f"return={total_reward:.1f}"
-                obs, info = env.reset()
-                total_reward = 0.0
-                ended = True
-                if steps == 1:
-                    pygame.time.wait(700)
-                break
+        if hold > 0:
+            if not paused:
+                hold -= 1
+                if hold == 0:
+                    try:
+                        obs, info = env.reset(seed=args.seed + episodes_done)
+                    except TypeError:
+                        obs, info = env.reset()
+                    total_reward = 0.0
+                    last_reward_terms = {}
+                    status = "Running"
+                    acc = 0.0
+        else:
+            while acc >= 1.0:
+                acc -= 1.0
+                action, _ = model.predict(obs, deterministic=args.deterministic)
+                obs, reward, terminated, truncated, info = env.step(int(action))
+                total_reward += reward
+                last_reward_terms = info.get("reward_terms", {})
+                if terminated or truncated:
+                    episodes_done += 1
+                    if info.get("is_success"):
+                        successes += 1
+                        status = "PARKED"
+                    elif info.get("is_collision"):
+                        status = "COLLIDED"
+                    else:
+                        status = "Timeout"
+                    last_result = f"return={total_reward:.1f}"
+                    acc = 0.0
+                    hold = HOLD_FRAMES
+                    break
 
-        clock.tick(FPS if SPEED_STEPS[speed_idx] < 8 else 0)
+        clock.tick(FPS)
 
-        if not render_world or SPEED_STEPS[speed_idx] >= 16:
+        if not render_world:
             continue
 
         env.world.sensors = sense_all(
@@ -144,15 +214,27 @@ def main():
         screen.blit(hud1, (10, 10))
         hud2 = font.render(f"{status}  {last_result}", True, (30, 30, 30))
         screen.blit(hud2, (10, 30))
+        hud_terms = font.render(
+            "step reward: "
+            + "  ".join(
+                f"{name}={value:+.2f}"
+                for name, value in last_reward_terms.items()
+            ),
+            True,
+            (30, 30, 30),
+        )
+        screen.blit(hud_terms, (10, 50))
         hud3 = font.render(
             f"x{SPEED_STEPS[speed_idx]} steps/frame"
             f"  episodes={episodes_done}  parked={successes}"
+            f"  {'DET' if args.deterministic else 'STOCH'}"
+            f"  seed={args.seed}"
             f"  {'PAUSED' if paused else ''}"
             f"  {'(no render)' if not render_world else ''}",
             True,
             (0, 90, 190),
         )
-        screen.blit(hud3, (10, 50))
+        screen.blit(hud3, (10, 70))
         pygame.display.flip()
 
     pygame.quit()
