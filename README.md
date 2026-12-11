@@ -89,6 +89,8 @@ Mô phỏng 2D bài toán xe tự đỗ, gồm 2 hướng tiếp cận:
 # Chạy model với hành động lấy mẫu ngẫu nhiên (mặc định), hoặc ép chọn hành động xác suất cao nhất
 .venv311\Scripts\python.exe scripts\run_3d.py --model models\run_fixed_slot_50000_steps\ppo_park_tiles.zip
 .venv311\Scripts\python.exe scripts\run_3d.py --model models\run_fixed_slot_50000_steps\ppo_park_tiles.zip --deterministic
+# In bảng PPO theo từng bước sau mỗi episode bằng model mặc định tương thích
+.venv311\Scripts\python.exe scripts\run_3d.py --print-ppo-table --env 1
 
 # Huấn luyện từ đầu và xem xe học trực tiếp trong 3D (đúng 50.000 timestep)
 .venv311\Scripts\python.exe scripts\run_3d.py --train-live --map-config configs\maps.json --map configs\maps.json --map-name VuongGoc --timesteps 50000 --collision-mode recovery --seed 17

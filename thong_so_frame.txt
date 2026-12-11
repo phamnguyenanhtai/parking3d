@@ -69,3 +69,6 @@ PHÂN BIỆT CÁC KHÁI NIỆM
 - FPS: số frame render/phát mỗi giây; không phải số environment step mỗi giây.
 - Các mức FPS và duration trên là giá trị đặt trong code; thời gian thực tế có
   thể khác tùy hiệu năng máy và trình phát GIF.
+cd .\Parking_Simulation_2d-main
+.\.venv311\Scripts\python.exe .\scripts\run_3d.py --print-ppo-table --env 1
+.\.venv311\Scripts\python.exe .\scripts\run_3d.py --map-config configs\maps.json --map configs\maps.json --map-name VuongGoc --model models\run_vuongoc21\ppo_park_tiles.zip --replay models\run_vuongoc21\episodes --replay-filter success --no-record

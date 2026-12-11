@@ -1,0 +1,66 @@
+Ý NGHĨA CÁC NHÓM FILE GIF (ep_010.gif -> ep_632.gif)
+======================================================
+
+Thư mục GIF: models/run_fixed_slot_50000_steps/gifs
+Dữ liệu gốc: models/run_fixed_slot_50000_steps/episodes
+Metadata train: models/run_fixed_slot_50000_steps/run_meta.json
+
+1. KỊCH BẢN CHUNG CỦA TOÀN BỘ LOẠT GIF
+--------------------------------------
+- Bản đồ: VuongGoc (configs/maps.json, n_envs = 1, max_steps = 400).
+- Kịch bản: Train PPO cố định ô đích (fixed_layout.enabled = true).
+  + Ô đích cố định: target_slot = 2 (tọa độ tâm x = 330.0, y = 150.0, góc 90 độ).
+  + 5 xe decoy cố định tại các ô: [0, 3, 6, 7, 8].
+  + Không nhiễu xuất phát: start_jitter = [0.0, 0.0, 0.0], góc ban đầu theta = 0.0.
+  + Các điểm xuất phát nằm trên hàng 8, cột 0..8 (tương ứng y = 510.0).
+- Điều kiện dừng train: stop_after_success_streak = 3 (tự dừng ngay khi đỗ thành
+  công 3 episode liên tiếp), vì vậy dữ liệu ghi dừng ở episode 632.
+- Cách xuất GIF (mapark/training_artifacts.py):
+  + GIF_MILESTONE_EPISODES = (10, 100, 300, 630), GIF_RUNS_PER_MILESTONE = 3.
+  + Mỗi mốc xuất 3 episode liên tiếp dưới dạng 3D replay, chụp mỗi 2 env step
+    (--gif-every 2) và lặp khung hình cuối (HOLD) cho đủ 400 frame mỗi GIF.
+
+2. Ý NGHĨA TỪNG NHÓM GIF THEO 4 MỐC HỌC
+---------------------------------------
+
+[NHÓM 1] Mốc Episode 10: ep_010.gif, ep_011.gif, ep_012.gif
+- Giai đoạn: Mới bắt đầu train (t_start = 3.600 -> t_end = 4.800 timesteps).
+- Ý nghĩa: Thể hiện hành vi ban đầu khi policy chưa học được đường đi tới ô đích.
+  Xe di chuyển loạn hướng hoặc va chạm nhiều nên tổng điểm âm rất nặng và
+  hết giờ (timeout).
+- Thông số từng file:
+  + ep_010.gif: timeout | 400 steps | return = -208.748 | xuất phát (30.0, 510.0, 0.0)
+  + ep_011.gif: timeout | 400 steps | return = -763.200 | xuất phát (30.0, 510.0, 0.0)
+  + ep_012.gif: timeout | 400 steps | return = -762.325 | xuất phát (30.0, 510.0, 0.0)
+
+[NHÓM 2] Mốc Episode 100: ep_100.gif, ep_101.gif, ep_102.gif
+- Giai đoạn: Đầu - giữa quá trình học (t_start = 39.379 -> t_end = 40.579 timesteps).
+- Ý nghĩa: Điểm phạt giảm mạnh so với mốc 10; xe đã bắt đầu di chuyển hướng về
+  khu vực các ô đỗ (gần y = 266..376) nhưng chưa căn được đường vào ô số 2 nên
+  vẫn hết giờ (timeout).
+- Thông số từng file:
+  + ep_100.gif: timeout | 400 steps | return = -29.519  | xuất phát (150.0, 510.0, 0.0)
+  + ep_101.gif: timeout | 400 steps | return = -162.407 | xuất phát (450.0, 510.0, 0.0)
+  + ep_102.gif: timeout | 400 steps | return = -32.328  | xuất phát (450.0, 510.0, 0.0)
+
+[NHÓM 3] Mốc Episode 300: ep_300.gif, ep_301.gif, ep_302.gif
+- Giai đoạn: Giữa quá trình học (t_start = 119.600 -> t_end = 120.800 timesteps,
+  sau khi resume model từ mốc 50.000 steps).
+- Ý nghĩa: Xe né vật cản tốt hơn hẳn, return tiến sát về mức âm nhẹ (-6.5 đến
+  -11.9) và tiến lại gần vùng đỗ ổn định, nhưng vẫn chưa hoàn thành bước đỗ và
+  dừng đúng ngưỡng trong 400 step.
+- Thông số từng file:
+  + ep_300.gif: timeout | 400 steps | return = -11.871 | xuất phát (450.0, 510.0, 0.0)
+  + ep_301.gif: timeout | 400 steps | return = -8.692  | xuất phát (450.0, 510.0, 0.0)
+  + ep_302.gif: timeout | 400 steps | return = -6.488  | xuất phát (450.0, 510.0, 0.0)
+
+[NHÓM 4] Mốc Episode 630: ep_630.gif, ep_631.gif, ep_632.gif
+- Giai đoạn: Cuối quá trình học (t_start = 250.529 -> t_end = 251.419 timesteps).
+- Ý nghĩa: Thể hiện giai đoạn model đã học xong và đỗ thành công vào ô số 2
+  (tâm (330.0, 150.0)) 3 lần liên tiếp, kích hoạt điều kiện dừng train sớm
+  (stop_after_success_streak = 3). Vì xe đỗ xong trước 400 step nên phần cuối
+  của mỗi GIF hiển thị khung hình giữ nguyên trạng thái đỗ (HOLD .../400).
+- Thông số từng file:
+  + ep_630.gif: success | 267 steps | return = +111.468 | xuất phát (330.0, 510.0, 0.0) -> kết thúc (333.26, 156.52)
+  + ep_631.gif: success | 279 steps | return = +137.805 | xuất phát (330.0, 510.0, 0.0) -> kết thúc (336.36, 149.90)
+  + ep_632.gif: success | 344 steps | return = +135.601 | xuất phát (330.0, 510.0, 0.0) -> kết thúc (327.19, 150.29)

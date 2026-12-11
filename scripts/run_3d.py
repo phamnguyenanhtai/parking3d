@@ -78,7 +78,7 @@ def lerp_angle(a, b, t):
 
 
 def _print_ascii_table(title, headers, rows):
-    widths = [max(len(str(header)), *(len(str(row[i])) for row in rows)) for i, header in enumerate(headers)]
+    widths = [max([len(str(header)), *(len(str(row[i])) for row in rows)]) for i, header in enumerate(headers)]
     border = "+-" + "-+-".join("-" * width for width in widths) + "-+"
 
     def print_header():
@@ -126,9 +126,25 @@ def print_episode_step_table(episode_number, rows, sensor_names, slots):
         "D) TOA DO CAC O DO (pixel)",
         ("ID o", "X", "Y", "Goc deg", "Dai", "Rong"),
         [(i, f"{s.cx:.2f}", f"{s.cy:.2f}", f"{math.degrees(s.theta):.1f}",
-          f"{s.length:.2f}", f"{s.width:.2f}") for i, s in enumerate(slots)],
+          f"{max(s.w, s.h):.2f}", f"{min(s.w, s.h):.2f}") for i, s in enumerate(slots)],
     )
     print(f"========== END EPISODE {episode_number} ==========", flush=True)
+
+
+def apply_runtime_overrides(cfg, args):
+    """Áp dụng các tùy chọn CLI ghi đè cấu hình môi trường lúc chạy viewer."""
+    tr = cfg["training"]
+    if args.collision_mode is not None:
+        tr["collision_mode"] = args.collision_mode
+    if args.random_target:
+        tr.pop("fixed_layout", None)
+        tr["random_target_slot"] = True
+    if args.target_switch is not None:
+        tr["target_successes_before_switch"] = int(args.target_switch)
+        tr["random_target_slot"] = True
+    if args.start_switch is not None:
+        tr["start_position_successes_before_switch"] = int(args.start_switch)
+    return cfg
 
 
 def main():
@@ -144,6 +160,11 @@ def main():
         action="store_true",
         help="Train a fresh PPO model while visualizing its changing policy",
     )
+    parser.add_argument(
+        "--print-ppo-table",
+        action="store_true",
+        help="Print per-step PPO tables after each episode (also enabled by --train-live)",
+    )
     parser.add_argument("--timesteps", type=int, default=50_000)
     parser.add_argument("--model-out", default=None,
                         help="Output path used by --train-live")
@@ -153,6 +174,23 @@ def main():
         choices=("recovery", "normal"),
         default=None,
         help="recovery rolls back after collision; normal keeps the contact pose",
+    )
+    parser.add_argument(
+        "--random-target",
+        action="store_true",
+        help="Tắt fixed_layout và bật random ô đích khi chạy viewer",
+    )
+    parser.add_argument(
+        "--target-switch",
+        type=int,
+        default=None,
+        help="Đổi ô đích ngẫu nhiên sau mỗi N lần đỗ thành công",
+    )
+    parser.add_argument(
+        "--start-switch",
+        type=int,
+        default=None,
+        help="Đổi vị trí xuất phát sau mỗi N lần đỗ thành công",
     )
     parser.add_argument("--gif-out", default=None,
                         help="Render one 3D episode and save it as an animated GIF")
@@ -204,6 +242,10 @@ def main():
     args = parser.parse_args()
     if args.gif_pad_frames < 0:
         parser.error("--gif-pad-frames must not be negative")
+    if args.target_switch is not None and args.target_switch < 1:
+        parser.error("--target-switch must be at least 1")
+    if args.start_switch is not None and args.start_switch < 1:
+        parser.error("--start-switch must be at least 1")
 
     def parse_window_pair(value, separator, option):
         """Đọc cặp số từ tham số cửa sổ hoặc báo lỗi CLI nếu sai định dạng."""
@@ -243,8 +285,7 @@ def main():
             setattr(args, a, str(ROOT / p))
 
     cfg = build_runtime_config(args.map_config, args.map, args.map_name)
-    if args.collision_mode is not None:
-        cfg["training"]["collision_mode"] = args.collision_mode
+    apply_runtime_overrides(cfg, args)
     tr = cfg["training"]
     default_model_out = "models/run_collision_recovery_live/ppo_park_tiles"
     model_path = Path(
@@ -955,7 +996,7 @@ def main():
             state["status"] = "COLLIDED!"
         else:
             state["status"] = "Timeout"
-        if args.train_live:
+        if args.train_live or args.print_ppo_table:
             print_episode_step_table(
                 state["episodes"], state["episode_step_rows"],
                 ParkingEnv.SENSOR_ORDER, env.world.slots,
@@ -1021,7 +1062,7 @@ def main():
                 state["info"] = info
                 state["reward_terms"] = info.get("reward_terms", {})
                 state["total_reward"] += reward
-                if args.train_live:
+                if args.train_live or args.print_ppo_table:
                     sensor_readings = sense_all(env.world, env.car, max_range=env.sensor_range)
                     state["last_step_sensors"] = {
                         name: float(sensor_readings[name][0])
@@ -1211,11 +1252,16 @@ def main():
         else:
             lay_tgt = "LOCK" if state["lock_layout"] else orig_success_target
             decoy_ids = list(getattr(env.world, "decoy_slots", None) or [])
+            target_switch_str = (
+                f" ({env.target_successes}/{env.target_successes_before_switch})"
+                if env.random_target_slot
+                else ""
+            )
             hud_text.text = (
                 f"Reward: {state['total_reward']:.2f} | {reward_detail}\n"
                 f"Status: {state['status']}{hold_str} | Mode: {mode_str}\n"
                 f"Model: {state['model_label']} ({state['ckpt'] + 1}/{len(ckpts)}) | Env: {state['env_id'] + 1}/{n_envs}\n"
-                f"Layout: {env.layout_index} ({env.layout_successes}/{lay_tgt}) | Target slot: {target_idx} | Decoys: {decoy_ids}\n"
+                f"Layout: {env.layout_index} ({env.layout_successes}/{lay_tgt}) | Target slot: {target_idx}{target_switch_str} | Decoys: {decoy_ids}\n"
                 f"Start cell: {env.start_position_id}/9 | "
                 f"Start switch: {env.start_position_successes}/{env.start_position_successes_before_switch} successes\n"
                 f"Speed: x{SPEED_STEPS[state['speed_idx']]} | Episodes: {state['episodes']} | Parked: {state['successes']}\n"

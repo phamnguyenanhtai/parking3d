@@ -21,6 +21,8 @@
       [8, 8]
     ],
     "start_position_successes_before_switch": 20,
+    "random_target_slot": true,
+    "target_successes_before_switch": 30,
     "start_position_resample_episodes": 50,
     "start_jitter": [0.0, 0.0, 0.0],
     "fixed_layout": {

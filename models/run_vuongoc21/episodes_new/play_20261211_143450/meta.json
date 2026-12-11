@@ -1,0 +1,559 @@
+{
+  "argv": [
+    ".\\scripts\\run_3d.py",
+    "--map-config",
+    "configs\\maps.json",
+    "--map",
+    "configs\\maps.json",
+    "--map-name",
+    "VuongGoc",
+    "--model",
+    "models\\run_vuongoc21\\ppo_park_tiles.zip",
+    "--target-switch",
+    "30",
+    "--start-switch",
+    "20",
+    "--record-dir",
+    "models\\run_vuongoc21\\episodes_new"
+  ],
+  "args": {
+    "map_config": "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\configs\\maps.json",
+    "map": "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\configs\\maps.json",
+    "map_name": "VuongGoc",
+    "model": "models\\run_vuongoc21\\ppo_park_tiles.zip",
+    "train_live": false,
+    "print_ppo_table": false,
+    "timesteps": 50000,
+    "model_out": null,
+    "ckpt_every": 10000,
+    "collision_mode": null,
+    "random_target": false,
+    "target_switch": 30,
+    "start_switch": 20,
+    "gif_out": null,
+    "gif_every": 4,
+    "gif_pad_frames": 0,
+    "shadows": false,
+    "deterministic": false,
+    "window_title": "ParkSim3D — PPO Visualization",
+    "window_size": null,
+    "window_position": null,
+    "env": null,
+    "ckpt": null,
+    "layout": null,
+    "lock_layout": false,
+    "replay": null,
+    "episode": null,
+    "at_step": null,
+    "replay_filter": "all",
+    "record_dir": "models\\run_vuongoc21\\episodes_new",
+    "no_record": false,
+    "seed": 0
+  },
+  "model_path": "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_tiles.zip",
+  "checkpoints": [
+    [
+      "10,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_10000_steps.zip"
+    ],
+    [
+      "20,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_20000_steps.zip"
+    ],
+    [
+      "30,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_30000_steps.zip"
+    ],
+    [
+      "40,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_40000_steps.zip"
+    ],
+    [
+      "50,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_50000_steps.zip"
+    ],
+    [
+      "60,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_60000_steps.zip"
+    ],
+    [
+      "70,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_70000_steps.zip"
+    ],
+    [
+      "80,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_80000_steps.zip"
+    ],
+    [
+      "90,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_90000_steps.zip"
+    ],
+    [
+      "100,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_100000_steps.zip"
+    ],
+    [
+      "110,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_110000_steps.zip"
+    ],
+    [
+      "120,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_120000_steps.zip"
+    ],
+    [
+      "130,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_130000_steps.zip"
+    ],
+    [
+      "140,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_140000_steps.zip"
+    ],
+    [
+      "150,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_150000_steps.zip"
+    ],
+    [
+      "160,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_160000_steps.zip"
+    ],
+    [
+      "170,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_170000_steps.zip"
+    ],
+    [
+      "180,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_180000_steps.zip"
+    ],
+    [
+      "190,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_190000_steps.zip"
+    ],
+    [
+      "200,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_200000_steps.zip"
+    ],
+    [
+      "210,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_210000_steps.zip"
+    ],
+    [
+      "220,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_220000_steps.zip"
+    ],
+    [
+      "230,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_230000_steps.zip"
+    ],
+    [
+      "240,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_240000_steps.zip"
+    ],
+    [
+      "250,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_250000_steps.zip"
+    ],
+    [
+      "260,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_260000_steps.zip"
+    ],
+    [
+      "270,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_270000_steps.zip"
+    ],
+    [
+      "280,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_280000_steps.zip"
+    ],
+    [
+      "290,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_290000_steps.zip"
+    ],
+    [
+      "300,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_300000_steps.zip"
+    ],
+    [
+      "310,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_310000_steps.zip"
+    ],
+    [
+      "320,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_320000_steps.zip"
+    ],
+    [
+      "330,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_330000_steps.zip"
+    ],
+    [
+      "340,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_340000_steps.zip"
+    ],
+    [
+      "350,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_350000_steps.zip"
+    ],
+    [
+      "360,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_360000_steps.zip"
+    ],
+    [
+      "370,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_370000_steps.zip"
+    ],
+    [
+      "380,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_380000_steps.zip"
+    ],
+    [
+      "390,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_390000_steps.zip"
+    ],
+    [
+      "400,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_400000_steps.zip"
+    ],
+    [
+      "410,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_410000_steps.zip"
+    ],
+    [
+      "420,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_420000_steps.zip"
+    ],
+    [
+      "430,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_430000_steps.zip"
+    ],
+    [
+      "440,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_440000_steps.zip"
+    ],
+    [
+      "450,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_450000_steps.zip"
+    ],
+    [
+      "460,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_460000_steps.zip"
+    ],
+    [
+      "470,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_470000_steps.zip"
+    ],
+    [
+      "480,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_480000_steps.zip"
+    ],
+    [
+      "490,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_490000_steps.zip"
+    ],
+    [
+      "500,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_500000_steps.zip"
+    ],
+    [
+      "510,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_510000_steps.zip"
+    ],
+    [
+      "520,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_520000_steps.zip"
+    ],
+    [
+      "530,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_530000_steps.zip"
+    ],
+    [
+      "540,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_540000_steps.zip"
+    ],
+    [
+      "550,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_550000_steps.zip"
+    ],
+    [
+      "560,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_560000_steps.zip"
+    ],
+    [
+      "570,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_570000_steps.zip"
+    ],
+    [
+      "580,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_580000_steps.zip"
+    ],
+    [
+      "590,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_590000_steps.zip"
+    ],
+    [
+      "600,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_600000_steps.zip"
+    ],
+    [
+      "610,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_610000_steps.zip"
+    ],
+    [
+      "620,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_620000_steps.zip"
+    ],
+    [
+      "630,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_630000_steps.zip"
+    ],
+    [
+      "640,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_640000_steps.zip"
+    ],
+    [
+      "650,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_650000_steps.zip"
+    ],
+    [
+      "660,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_660000_steps.zip"
+    ],
+    [
+      "670,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_670000_steps.zip"
+    ],
+    [
+      "680,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_680000_steps.zip"
+    ],
+    [
+      "690,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_690000_steps.zip"
+    ],
+    [
+      "700,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_700000_steps.zip"
+    ],
+    [
+      "710,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_710000_steps.zip"
+    ],
+    [
+      "720,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_720000_steps.zip"
+    ],
+    [
+      "730,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_730000_steps.zip"
+    ],
+    [
+      "740,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_740000_steps.zip"
+    ],
+    [
+      "750,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_750000_steps.zip"
+    ],
+    [
+      "760,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_760000_steps.zip"
+    ],
+    [
+      "770,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_770000_steps.zip"
+    ],
+    [
+      "780,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_780000_steps.zip"
+    ],
+    [
+      "790,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_790000_steps.zip"
+    ],
+    [
+      "800,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_800000_steps.zip"
+    ],
+    [
+      "810,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_810000_steps.zip"
+    ],
+    [
+      "820,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_820000_steps.zip"
+    ],
+    [
+      "830,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_830000_steps.zip"
+    ],
+    [
+      "840,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_840000_steps.zip"
+    ],
+    [
+      "850,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_850000_steps.zip"
+    ],
+    [
+      "860,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_860000_steps.zip"
+    ],
+    [
+      "870,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_870000_steps.zip"
+    ],
+    [
+      "880,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_880000_steps.zip"
+    ],
+    [
+      "890,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_890000_steps.zip"
+    ],
+    [
+      "900,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_900000_steps.zip"
+    ],
+    [
+      "910,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_910000_steps.zip"
+    ],
+    [
+      "920,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_920000_steps.zip"
+    ],
+    [
+      "930,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_930000_steps.zip"
+    ],
+    [
+      "940,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_940000_steps.zip"
+    ],
+    [
+      "950,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_950000_steps.zip"
+    ],
+    [
+      "960,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_960000_steps.zip"
+    ],
+    [
+      "970,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_970000_steps.zip"
+    ],
+    [
+      "980,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_980000_steps.zip"
+    ],
+    [
+      "990,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_990000_steps.zip"
+    ],
+    [
+      "1,000,000 steps",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_1000000_steps.zip"
+    ],
+    [
+      "FINAL (1,007,616 steps)",
+      "C:\\Users\\ADMIN\\Downloads\\Parking_Simulation_2d-main (1)\\Parking_Simulation_2d-main\\models\\run_vuongoc21\\ppo_park_tiles.zip"
+    ]
+  ],
+  "training": {
+    "n_envs": 1,
+    "total_timesteps": 2000800,
+    "max_steps": 400,
+    "dt": 0.15,
+    "decoy_count": 5,
+    "decoy_seed": 7,
+    "decoy_success_target": 20,
+    "random_target_slot": true,
+    "target_successes_before_switch": 30,
+    "start_position_successes_before_switch": 20,
+    "start_position_tiles": [
+      [
+        8,
+        0
+      ],
+      [
+        8,
+        1
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        3
+      ],
+      [
+        8,
+        4
+      ],
+      [
+        8,
+        5
+      ],
+      [
+        8,
+        6
+      ],
+      [
+        8,
+        7
+      ],
+      [
+        8,
+        8
+      ]
+    ],
+    "start_position_resample_episodes": 50,
+    "success_dist": 8.0,
+    "success_theta_deg": 20.0,
+    "sensor_range": 150.0,
+    "obs_dist_scale": 890.0,
+    "collision_reward": -10.0,
+    "collision_rewards": {
+      "tile:G": -10.0,
+      "tile:H": -10.0,
+      "object:B": -6.0,
+      "object:L": -6.0,
+      "decoy": -10.0
+    },
+    "start_jitter": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "max_speed_fwd": 60.0,
+    "max_speed_rev": 30.0,
+    "accel": 120.0,
+    "decel": 100.0,
+    "log_every_steps": 10000,
+    "model_out": "models/ppo_park_tiles",
+    "fixed_layout": {
+      "enabled": true,
+      "target_slot": 2
+    }
+  },
+  "ppo": {
+    "learning_rate": 0.0003,
+    "n_steps": 2048,
+    "batch_size": 256,
+    "n_epochs": 10,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip_range": 0.2,
+    "ent_coef": 0.01,
+    "net_arch": [
+      64,
+      64
+    ]
+  },
+  "versions": {
+    "python": "3.11.15",
+    "stable_baselines3": "2.9.2",
+    "torch": "2.15.0+cpu",
+    "gymnasium": "1.4.0",
+    "numpy": "2.4.6"
+  }
+}

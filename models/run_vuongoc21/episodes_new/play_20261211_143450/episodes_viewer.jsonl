@@ -1,0 +1,1 @@
+{"type":"episode","uid":"viewer","episode":1,"layout":1,"layout_successes":0,"decoy_slots":[0,3,6,7,8],"target_slot":2,"t_start":0,"source":"viewer","env_k":0,"seed":0,"ckpt":"FINAL (1,007,616 steps)","deterministic":false,"result":"aborted","length":0,"ret":0,"t_end":0,"poses":[[450.0,510.0,0.0,0.0,0.0]],"actions":[],"rewards":[],"reward_terms":[]}
